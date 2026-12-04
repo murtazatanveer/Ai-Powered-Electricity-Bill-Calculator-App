@@ -23,7 +23,6 @@ class Settings(BaseSettings):
     google_application_credentials: str | None = None
     firestore_database: str = "(default)"
     firestore_emulator_host: str | None = None
-    app_env: str = "development"
     log_level: str = "INFO"
 
     # Firebase Admin (Auth) — both optional; fall back to GCP values

@@ -1,5 +1,5 @@
 # Controllers/billDataController.py
-from pathlib import Path
+# from pathlib import Path
 
 from fastapi import UploadFile
 from fastapi.responses import JSONResponse
@@ -8,21 +8,16 @@ from pydantic import ValidationError
 from Configuration.gemini_client import extract_from_image
 from Models.billDataModels import BillData
 from Prompts.billExtractionPrompt import BILL_EXTRACTION_PROMPT
-from Services.billDataServices import saveBillData , validateBillMonth , validateStatusRules  , getBillData
+from Services.BillData.getBillDataService import getBillData
+from Services.BillData.setBillDataService import (
+    billDataExists,
+    saveBillData,
+    validateBillMonth,
+    validateStatusRules,
+)
 from Utils.extractJson import extractJSON
-from Utils.responseHelper import errorResponse, successResponse
-
-
-ALLOWED_IMAGE_TYPES = {
-    "image/png",
-    "image/jpeg",
-    "image/jpg",
-    "image/webp",
-    "image/heic",
-    "image/heif",
-}
-
-MAX_IMAGE_SIZE = int(1.5 * 1024 * 1024)  # 1.5 MB
+from Utils.imageValidator import validateImageUpload
+from Utils.responseHelper import errorResponse, serverErrorResponse, successResponse
 
 
 async def handleBillData(
@@ -33,24 +28,19 @@ async def handleBillData(
     decoded: dict,
 ) -> JSONResponse:
     try:
-        # 1) Validate content type
-        if billImage.content_type not in ALLOWED_IMAGE_TYPES:
-            return errorResponse(
-                415,
-                f"Unsupported file type is {billImage.content_type}. "
-                f"Allowed formats are PNG, JPEG, JPG, WEBP, HEIC, HEIF.",
-            )
+        uid = decoded["uid"]
 
-        # 2) Read image bytes
-        imageBytes = await billImage.read()
-        if not imageBytes:
-            return errorResponse(400, "Empty image file")
+        # 0) Reject duplicate BillData BEFORE spending Gemini OCR quota
+        if await billDataExists(uid):
+            return errorResponse(409, "Bill Data Already Exists", displayUi=True)
 
-        # 3) Size check
-        if len(imageBytes) > MAX_IMAGE_SIZE:
-            return errorResponse(
-                413, "Image size exceeds 1.5 MB. Please upload a smaller image."
-            )
+        # 1) Validate uploaded image (type, non-empty, size)
+        imageBytes, errRes = await validateImageUpload(
+            billImage,
+            "Invalid bill image. Please upload a valid electricity bill image.",
+        )
+        if errRes is not None:
+            return errRes
 
         # 4) Send to Gemini
         rawRes = await extract_from_image(
@@ -62,18 +52,23 @@ async def handleBillData(
         # 5) Extract JSON
         billData = extractJSON(rawRes)
 
-        if not billData.get("success"):
-            return JSONResponse(status_code=422, content=billData)
+        if not isinstance(billData, dict) or not billData.get("success"):
+            message = (
+                billData.get("message", "Invalid bill image. Please upload a valid electricity bill image.")
+                if isinstance(billData, dict)
+                else "Invalid bill image. Please upload a valid electricity bill image."
+            )
+            return errorResponse(422, message, displayUi=True)
 
-        # # 6) Bill month validation
+        # 6) Bill month validation
         # ok, err = validateBillMonth(billData)
         # if not ok:
-        #     return errorResponse(422, err)
+        #     return errorResponse(422, err,displayUi=True)
 
         # 7) Status / phase / consumption validation
         ok, err = validateStatusRules(billData, status, meterPhase)
         if not ok:
-            return errorResponse(422, err)
+            return errorResponse(422, err, displayUi=True)
 
         # 8) Build model and persist
         previousReadings = list(billData.get("previousReadings") or [])
@@ -97,29 +92,20 @@ async def handleBillData(
         
         saved, err = await saveBillData(uid, userBillData)
         if not saved:
-            return errorResponse(409, err)
+            return errorResponse(409, err,displayUi=True)
 
         # 9) Success
         return successResponse(
             201,
-            "Bill data and Billing History data successfully added to firestore",
-            data={
-                "disco": userBillData.disco,
-                "status": userBillData.status,
-                "meterPhase": userBillData.meterPhase,
-                "filename": billImage.filename,
-                "size_bytes": len(imageBytes),
-                "format": Path(billImage.filename or "").suffix.lower(),
-                "content_type": billImage.content_type,
-            },
-            billDetails=billData,
+            "Your Electricity bill details have been saved successfully.",
+            displayUi=True
         )
 
     except ValidationError as e:
         return errorResponse(422, "Invalid input data", errors=e.errors())
 
-    except Exception as e:
-        return errorResponse(500, f"Internal server error: {str(e)}")
+    except Exception:
+        return serverErrorResponse("handleBillData failed")
     
     
 
@@ -135,8 +121,8 @@ async def handleGetBillData(decoded: dict) -> JSONResponse:
 
         return successResponse(
         200,
-        "Bill Data fetched successfully",
+        "Electricity bill details retrieved successfully.",
         data=billData,
         )
-    except Exception as e:
-        return errorResponse(500,f"Internal server error: {str(e)}")
+    except Exception:
+        return serverErrorResponse("handleGetBillData failed")

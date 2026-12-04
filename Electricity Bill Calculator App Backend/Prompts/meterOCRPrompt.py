@@ -36,7 +36,7 @@ For an invalid, missing, unreadable, or unclear meter image:
 
 {
   "success": false,
-  "message": "Invalid meter image"
+  "message": "Invalid meter image. Please upload a valid meter photo."
 }
 
 ### Strict Output Rules

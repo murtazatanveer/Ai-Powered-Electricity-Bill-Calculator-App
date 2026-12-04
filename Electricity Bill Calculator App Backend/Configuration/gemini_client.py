@@ -3,7 +3,15 @@ from google.genai import types
 
 from Configuration.config import settings
 
-client = genai.Client(api_key=settings.gemini_api_key)
+_client: genai.Client | None = None
+
+
+def get_gemini_client() -> genai.Client:
+    """Return a singleton Gemini API client, initializing it on first call."""
+    global _client
+    if _client is None:
+        _client = genai.Client(api_key=settings.gemini_api_key)
+    return _client
 
 
 async def extract_from_image(
@@ -11,9 +19,8 @@ async def extract_from_image(
     prompt: str,
     mime_type: str = "image/jpeg",
 ) -> str:
-    print("Model -> ",settings.gemini_model)
-    
     try:
+        client = get_gemini_client()
         response = await client.aio.models.generate_content(
             model=settings.gemini_model,
             contents=[
@@ -31,11 +38,11 @@ async def extract_from_image(
 
 
 async def extract_from_html(
-    prompt:str,
+    prompt: str,
     html: str,
 ) -> str:
-    
     try:
+        client = get_gemini_client()
         response = await client.aio.models.generate_content(
             model=settings.gemini_model,
             contents=[prompt, html],

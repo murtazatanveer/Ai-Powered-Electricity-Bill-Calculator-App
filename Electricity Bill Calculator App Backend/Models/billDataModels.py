@@ -4,6 +4,15 @@ from typing import Annotated, List, Literal
 from pydantic import BaseModel, Field
 
 
+DiscoType = Literal[
+    "IESCO", "LESCO", "PESCO", "GEPCO", "FESCO",
+    "MEPCO", "HESCO", "SEPCO", "QESCO",
+    "K-Electric", "TESCO", "HAZECO",
+]
+ConsumerStatus = Literal["Protected", "Not Protected", "Lifeline"]
+MeterPhase = Literal["Single Phase", "Three Phase"]
+
+
 class Readings(BaseModel):
     month: Annotated[str, Field(..., description="Reading Month")]
     units: Annotated[int, Field(..., description="Month Units Consumed", gt=-1)]
@@ -12,22 +21,9 @@ class Readings(BaseModel):
 
 class BillData(BaseModel):
     consumerName: Annotated[str, Field(..., description="Consumer Name", min_length=2)]
-    disco: Annotated[
-        Literal[
-            "IESCO", "LESCO", "PESCO", "GEPCO", "FESCO",
-            "MEPCO", "HESCO", "SEPCO", "QESCO",
-            "K-Electric", "TESCO", "HAZECO",
-        ],
-        Field(..., description="User Electricity Provider Disco"),
-    ]
-    status: Annotated[
-        Literal["Protected", "Not Protected", "Lifeline"],
-        Field(..., description="User Electricity Bill Status"),
-    ]
-    meterPhase: Annotated[
-        Literal["Single Phase", "Three Phase"],
-        Field(..., description="User Electricity Meter Phase"),
-    ]
+    disco: Annotated[DiscoType, Field(..., description="User Electricity Provider Disco")]
+    status: Annotated[ConsumerStatus, Field(..., description="User Electricity Bill Status")]
+    meterPhase: Annotated[MeterPhase, Field(..., description="User Electricity Meter Phase")]
     unitsPresentReading: Annotated[
         int, Field(..., gt=0, description="Current Meter Units Reading")
     ]

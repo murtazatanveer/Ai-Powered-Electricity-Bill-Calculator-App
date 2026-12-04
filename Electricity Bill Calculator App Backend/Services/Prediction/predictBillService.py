@@ -1,12 +1,11 @@
-# Services/predictionServices.py
+# Services/Prediction/predictBillService.py
 from typing import Any
 
 import numpy as np
 import pandas as pd
 
 from Models.mlInputModel import ModelInput
-from Services.mlModelLoader import getModel
-from Utils.firestoreHelpers import addDoc
+from Services.Shared.mlModelLoader import getModel
 
 Y_PERCENTILE_VALUES: list[float] = [
     1736.334,
@@ -23,10 +22,10 @@ Y_PERCENTILE_VALUES: list[float] = [
 
 
 # 1) ML prediction
-def predictBill(input: ModelInput) -> float:
+def predictBill(input: ModelInput | dict[str, Any]) -> float:
     try:
         model = getModel()
-        data = input.model_dump()
+        data = input.model_dump(exclude={"FPA", "QTA"}) if isinstance(input, ModelInput) else dict(input)
         df = pd.DataFrame([data])
 
         # Match the training-time dtypes for the string columns
@@ -40,6 +39,9 @@ def predictBill(input: ModelInput) -> float:
         raise RuntimeError(f"Model inference failed: {e}") from e
 
 
+MIN_BILLING_HISTORY_MONTHS = 12
+
+
 # 2) Percentile computation over user's units
 def computeUnitsPercentiles(billingHistory: list[dict]) -> list[float]:
     units = sorted(
@@ -48,7 +50,7 @@ def computeUnitsPercentiles(billingHistory: list[dict]) -> list[float]:
         if isinstance(r.get("units"), (int, float))
     )
 
-    if not units:
+    if len(units) < MIN_BILLING_HISTORY_MONTHS:
         return []
 
     return [float(np.percentile(units, p)) for p in range(10, 110, 10)]
@@ -62,7 +64,7 @@ def findPredictionBucket(predictedBill: float) -> int:
     return len(Y_PERCENTILE_VALUES) - 1
 
 
-# 4) Quantile mapping — BDT bill → Pakistani units
+# 4) Quantile mapping
 def mapPredictionToUnits(
     predictedBill: float,
     billingHistory: list[dict],
@@ -72,7 +74,7 @@ def mapPredictionToUnits(
     if len(unitsPercentiles) < 10:
         return {
             "success": False,
-            "reason": "Insufficient billing history for percentile mapping.",
+            "reason": "Not enough billing history to predict your next monthly bill.",
         }
 
     bucketIndex = findPredictionBucket(predictedBill)
@@ -90,7 +92,3 @@ def mapPredictionToUnits(
         "unitsPercentiles": unitsPercentiles,
         "mappedUnits": round(mappedUnits, 2),
     }
-
-async def savePrediction(predictionDoc: dict) -> str:
-    
-    return await addDoc("Predictions", predictionDoc)

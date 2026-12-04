@@ -1,5 +1,7 @@
 # Routes/predictionRoutes.py
-from fastapi import APIRouter, Depends
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query
 
 from Dependencies.verifyAuthToken import verifyToken
 from Models.mlInputModel import ModelInput,ModelInputUpdate
@@ -13,12 +15,13 @@ from Controllers.predictionController import (
 router = APIRouter(prefix="/ml-model",tags=["ML Model Prediction"])
 
 
-@router.post("")
+@router.get("")
 async def predictBill(
-    modelInput: ModelInput,
+    FPA: Annotated[float, Query(ge=0)] = 0.0,
+    QTA: Annotated[float, Query(ge=0)] = 0.0,
     decoded: dict = Depends(verifyToken),
 ):
-    return await handlePredictBill(modelInput, decoded)
+    return await handlePredictBill(decoded, fpa=FPA, qta=QTA)
 
 
 @router.post("/set-model-input")

@@ -5,8 +5,9 @@ from pydantic import EmailStr
 from typing import Annotated
 
 from Models.credentialsModels import Credentials
-from Services.userServices import userExists, createUser,emailExists
-from Utils.responseHelper import errorResponse, successResponse
+from Services.User.addCredentialsService import createUser, userExists
+from Services.User.checkEmailExistsService import emailExists
+from Utils.responseHelper import errorResponse, serverErrorResponse, successResponse
 
 
 async def handleSetCredentials(credentials: Credentials, decoded: dict) -> JSONResponse:
@@ -20,21 +21,16 @@ async def handleSetCredentials(credentials: Credentials, decoded: dict) -> JSONR
             return errorResponse(409, "User Already Exists")
 
         # 2) Create user document
-        docPath = await createUser(uid=uid, email=email, fullName=credentials.fullName)
+        await createUser(uid=uid, email=email, fullName=credentials.fullName)
 
         # 3) Success response
         return successResponse(
             201,
-            "User Created Sucessfully",
-            data={
-                "fullName": credentials.fullName,
-                "email": email,
-                "uid": uid,
-                "docPath": docPath,
-            },
+            "User Created Successfully",
+            displayUi=True
         )
-    except Exception as e:
-        return errorResponse(500, f"Internal server error: {str(e)}")
+    except Exception:
+        return serverErrorResponse("handleSetCredentials failed")
     
 
 async def handleEmailExists(email: Annotated[EmailStr,Path(...,description="Enter your email")] ) -> JSONResponse:
@@ -42,11 +38,11 @@ async def handleEmailExists(email: Annotated[EmailStr,Path(...,description="Ente
         exists = await emailExists(email)
 
         if exists:
-            return successResponse(200, "Email exists")
+            return successResponse(200, "Email exists",displayUi=True)
 
-        return errorResponse(404, "Email does not exist")
+        return errorResponse(404, "Email does not exist",displayUi=True)
 
-    except Exception as e:
-        return errorResponse(500, f"Internal server error: {str(e)}")
+    except Exception:
+        return serverErrorResponse("handleEmailExists failed")
     
     

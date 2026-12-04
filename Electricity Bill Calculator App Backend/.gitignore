@@ -12,3 +12,7 @@ ebcenv/
 # Firebase Configuration Files
 
 service-account.json
+
+# Serena MCP
+.serena/
+project.yml

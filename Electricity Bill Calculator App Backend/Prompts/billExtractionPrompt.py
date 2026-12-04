@@ -141,8 +141,9 @@ Return the invalid bill JSON object if ANY of the following conditions or any ot
 For ANY invalid case, return ONLY:
 
 {
-  "message": "Invalid Bill",
-  "success": false
+  "message": "Invalid bill image. Please upload a valid electricity bill image.",
+  "success": false,
+  "displayUi":true
 }
 
 ## Accuracy Rules

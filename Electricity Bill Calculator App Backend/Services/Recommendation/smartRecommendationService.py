@@ -1,25 +1,30 @@
-# Services/recommendationServices.py
+# Services/Recommendation/smartRecommendationService.py
 """
 Smart Recommendation service.
 """
 
-from datetime import date
+import calendar
+from datetime import date, datetime
 from statistics import mean
 from typing import Any
+from zoneinfo import ZoneInfo
 
-from Services.billCalculationServices import (
-    getBillData,
-    getTariffRates,
+PKT = ZoneInfo("Asia/Karachi")
+
+from Services.BillData.getBillDataService import getBillData
+from Services.BillCalculation.getTariffRatesService import getTariffRates
+from Services.Shared.billCalculator import (
+    LIFELINE_THRESHOLD,
+    PROTECTED_THRESHOLD,
     calculateBill,
+    decideNewStatus,
 )
 
 
 # ─────────────────────────────────────────────────────────────
 # Constants
 # ─────────────────────────────────────────────────────────────
-HISTORY_WINDOW = 6
-LIFELINE_THRESHOLD = 100
-PROTECTED_THRESHOLD = 200
+HISTORY_WINDOW = 12
 
 NEXT_STATUS_MAP = {
     "Lifeline": ("Protected", LIFELINE_THRESHOLD),
@@ -41,17 +46,21 @@ def _cycleStartDate(readingDate: int, today: date) -> date:
         else:
             year, month = today.year, today.month - 1
 
-    return date(year, month, readingDate)
+    day = min(readingDate, calendar.monthrange(year, month)[1])
+    return date(year, month, day)
 
 
 def _nextReadingDate(readingDate: int, today: date) -> date:
     """Return the next reading date."""
     if today.day < readingDate:
-        return date(today.year, today.month, readingDate)
+        year, month = today.year, today.month
+    elif today.month == 12:
+        year, month = today.year + 1, 1
+    else:
+        year, month = today.year, today.month + 1
 
-    if today.month == 12:
-        return date(today.year + 1, 1, readingDate)
-    return date(today.year, today.month + 1, readingDate)
+    day = min(readingDate, calendar.monthrange(year, month)[1])
+    return date(year, month, day)
 
 
 def _historicalAverage(billingHistory: list[dict]) -> float | None:
@@ -67,15 +76,16 @@ def _historicalAverage(billingHistory: list[dict]) -> float | None:
 # ─────────────────────────────────────────────────────────────
 # Main generator
 # ─────────────────────────────────────────────────────────────
-async def generateSmartRecommendation(uid: str) -> dict[str, Any] | None:
+async def generateSmartRecommendation(uid: str) -> tuple[dict[str, Any] | None, str | None]:
     """
-    Returns the smart recommendation dict, or None if not enough data
-    (including "no intermediate reading this cycle").
+    Returns (recommendationDict, None) on success, or (None, reason) on failure:
+      - reason == "bill_data_missing" when BillData does not exist
+      - reason == "no_reading" when no intermediate reading exists or daysElapsed <= 0
     """
     # 1) Fetch BillData
     billData = await getBillData(uid)
     if billData is None:
-        return None
+        return None, "bill_data_missing"
 
     readingDate = billData.get("readingDate")
     unitsPresentReading = billData.get("unitsPresentReading")
@@ -84,19 +94,19 @@ async def generateSmartRecommendation(uid: str) -> dict[str, Any] | None:
     billingHistory = billData.get("billingHistory") or []
 
     if readingDate is None or unitsPresentReading is None or monthlyRunningUnits is None:
-        return None
+        return None, "no_reading"
 
     # 2) Require an intermediate reading for the current cycle
     #    If monthlyRunningUnits == unitsPresentReading, no reading has been
     #    submitted since the cycle started → 404.
     if monthlyRunningUnits <= unitsPresentReading:
-        return None
+        return None, "no_reading"
 
     # 3) Units so far this cycle
     unitsSoFar = monthlyRunningUnits - unitsPresentReading
 
-    # 4) Days elapsed / remaining
-    today = date.today()
+    # 4) Days elapsed / remaining (Pakistan Standard Time)
+    today = datetime.now(PKT).date()
     cycleStart = _cycleStartDate(readingDate, today)
     nextReadingDate = _nextReadingDate(readingDate, today)
 
@@ -104,7 +114,7 @@ async def generateSmartRecommendation(uid: str) -> dict[str, Any] | None:
     daysRemaining = (nextReadingDate - today).days
 
     if daysElapsed <= 0:
-        return None
+        return None, "same_day"
 
     # 5) Daily rate + projection
     dailyRate = round(unitsSoFar / daysElapsed, 2)
@@ -129,11 +139,15 @@ async def generateSmartRecommendation(uid: str) -> dict[str, Any] | None:
                 (dailyRate - averageDailyRate) / averageDailyRate * 100, 2
             )
 
-    # 8) Next status threshold
-    nextStatus, nextThreshold = NEXT_STATUS_MAP.get(currentStatus, (None, None))
-    willCrossThreshold = (
-        nextThreshold is not None and projectedMonthUnits > nextThreshold
-    )
+    # 8) Next status threshold (uses shared decideNewStatus so Lifeline > 200 jumps to Not Protected)
+    defaultNextStatus, nextThreshold = NEXT_STATUS_MAP.get(currentStatus, (None, None))
+    escalatedStatus = decideNewStatus(currentStatus, projectedMonthUnits)
+    willCrossThreshold = escalatedStatus is not None
+    nextStatus = escalatedStatus or defaultNextStatus
+    if escalatedStatus == "Not Protected":
+        nextThreshold = PROTECTED_THRESHOLD
+    elif escalatedStatus == "Protected":
+        nextThreshold = LIFELINE_THRESHOLD
 
     # 9) Bill impact
     billImpact = None
@@ -166,19 +180,19 @@ async def generateSmartRecommendation(uid: str) -> dict[str, Any] | None:
     headlineParts = []
     if historicalAverage:
         headlineParts.append(
-            f"At your current pace you'll consume ~{int(projectedMonthUnits)} units"
+            f"At your current usage rate, you're expected to consume approximately {int(projectedMonthUnits)} units by the end of this monthly billing cycle"
         )
         if percentageVsAverage and percentageVsAverage > 0:
             headlineParts.append(
-                f"that's {percentageVsAverage:.0f}% above your {int(historicalAverage)}-unit average."
+                f"that's {percentageVsAverage:.0f}% above your {int(historicalAverage)} units monthly average."
             )
         elif percentageVsAverage is not None:
             headlineParts.append(
-                f"that's {abs(percentageVsAverage):.0f}% below your {int(historicalAverage)}-unit average."
+                f"that's {abs(percentageVsAverage):.0f}% below your {int(historicalAverage)} units monthly average."
             )
     else:
         headlineParts.append(
-            f"At your current pace you'll consume ~{int(projectedMonthUnits)} units this month."
+            f"At your current usage rate, you're expected to consume approximately {int(projectedMonthUnits)} units by the end of this monthly billing cycle"
         )
     headline = " ".join(headlineParts)
 
@@ -186,29 +200,23 @@ async def generateSmartRecommendation(uid: str) -> dict[str, Any] | None:
     if dailyRateChangePercent is not None:
         direction = "faster" if dailyRateChangePercent > 0 else "slower"
         suggestions.append(
-            f"Your daily pace is {abs(dailyRateChangePercent):.0f}% {direction} than your usual."
+            f"Your daily electricity usage is {abs(dailyRateChangePercent):.0f}% {direction} than your usual."
         )
 
     if willCrossThreshold and nextThreshold:
-        gap = round(nextThreshold - projectedMonthUnits, 2)
-        if gap > 0:
-            suggestions.append(
-                f"You're on track to cross the {nextThreshold}-unit threshold. "
-                f"Reduce ~{abs(int(gap))} units to stay {currentStatus}."
-            )
-        else:
-            suggestions.append(
-                f"You're on track to move from {currentStatus} to {nextStatus}."
-            )
+        excess = round(projectedMonthUnits - nextThreshold, 2)
+        suggestions.append(
+            f"You're projected to exceed the {nextThreshold} units limit for the {currentStatus} category and move to {nextStatus} by the end of your current monthly billing cycle. Reduce your usage by approximately {int(excess)} units to remain in the {currentStatus} category."
+        )
 
     if billImpact:
         suggestions.append(
-            f"If you cross, your bill could go up by ~Rs {billImpact['difference']:.0f}."
+            f"Exceeding this limit could increase your electricity bill by approximately Rs {billImpact['difference']:.0f} this month"
         )
 
     if daysRemaining <= 3:
         suggestions.append(
-            f"Reading date is close — only {daysRemaining} day(s) remaining."
+            f"Your next meter reading date is very close, with only {daysRemaining} days remaining."
         )
 
     # 11) Assemble
@@ -229,4 +237,4 @@ async def generateSmartRecommendation(uid: str) -> dict[str, Any] | None:
         "billImpact": billImpact,
         "headline": headline,
         "suggestions": suggestions,
-    }
+    }, None

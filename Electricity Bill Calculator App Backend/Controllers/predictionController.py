@@ -1,25 +1,23 @@
 # Controllers/predictionController.py
-from datetime import datetime, timezone
+import asyncio
 
 from fastapi.responses import JSONResponse
 
 from Models.mlInputModel import ModelInput,ModelInputUpdate
-from Services.billCalculationServices import (
-    calculateBill,
-    decideNewStatus,
-    getBillData,
-    getTariffRates,
-)
-from Services.predictionServices import (
-    mapPredictionToUnits,
-    predictBill,
-    savePrediction,
-)
-from Services.modelInputServices import (saveModelInput,modelInputExists,mergeModelInput)
-from Utils.responseHelper import errorResponse, successResponse
+from Services.BillData.getBillDataService import getBillData
+from Services.BillCalculation.getTariffRatesService import getTariffRates
+from Services.Shared.billCalculator import calculateBill, decideNewStatus
+from Services.Shared.modelInputHelper import getModelInput, modelInputExists
+from Services.Prediction.predictBillService import mapPredictionToUnits, predictBill
+from Services.Prediction.setModelInputService import saveModelInput
+from Services.Prediction.updateModelInputService import mergeModelInput
+from Utils.responseHelper import errorResponse, serverErrorResponse, successResponse
 
-
-async def handlePredictBill(modelInput: ModelInput, decoded: dict) -> JSONResponse:
+async def handlePredictBill(
+    decoded: dict,
+    fpa: float = 0.0,
+    qta: float = 0.0,
+) -> JSONResponse:
     try:
         uid = decoded["uid"]
 
@@ -32,20 +30,25 @@ async def handlePredictBill(modelInput: ModelInput, decoded: dict) -> JSONRespon
         if not billingHistory:
             return errorResponse(422, "No billing history found in BillData")
 
-        # 2) ML prediction
-        try:
-            predictedBill = predictBill(modelInput)
-        except RuntimeError as e:
-            return errorResponse(500, str(e))
+        # 2) Fetch user's stored ModelInputs
+        modelInput = await getModelInput(uid)
+        if modelInput is None:
+            return errorResponse(409, "Model Input not found. Use /set-model-input first.")
 
-        # 3) Quantile mapping → Pakistani units
+        # 3) ML prediction (offloaded off event loop)
+        try:
+            predictedBill = await asyncio.to_thread(predictBill, modelInput)
+        except RuntimeError:
+            return serverErrorResponse("predictBill failed")
+
+        # 4) Quantile mapping → Pakistani units
         mapping = mapPredictionToUnits(predictedBill, billingHistory)
         if not mapping.get("success"):
-            return errorResponse(500, mapping.get("reason", "Mapping failed"))
+            return errorResponse(422, mapping.get("reason", "Not enough billing history to predict your next monthly bill."),displayUi=True)
 
         mappedUnits = int(round(mapping["mappedUnits"]))
 
-        # 4) Determine effective status for billing (no DB write on BillData)
+        # 5) Determine effective status for billing (no DB write on BillData)
         currentStatus = billData.get("status")
         newStatus = decideNewStatus(
             currentStatus=currentStatus,
@@ -53,46 +56,25 @@ async def handlePredictBill(modelInput: ModelInput, decoded: dict) -> JSONRespon
         )
         effectiveStatus = newStatus or currentStatus
 
-        # 5) Fetch tariff rates
+        # 6) Fetch tariff rates
         tariffData = await getTariffRates()
         if tariffData is None:
-            return errorResponse(500, "Tariff rates not found in Firestore")
+            return serverErrorResponse("Tariff rates missing in handlePredictBill")
 
-        # 6) Calculate the bill using the EFFECTIVE status
-        fpaRate = modelInput.FPA or 0.0
-        qtaRate = modelInput.QTA or 0.0
-
+        # 7) Calculate the bill using the EFFECTIVE status
         billResult = calculateBill(
             units=mappedUnits,
             status=effectiveStatus,
             tariffData=tariffData,
-            fpaRate=fpaRate,
-            qtaRate=qtaRate,
+            fpaRate=fpa or 0.0,
+            qtaRate=qta or 0.0,
         )
 
-        # 7) Save prediction to Firestore
-        predictionDoc = {
-            "uid": uid,
-            "consumedUnits": mappedUnits,
-            "currentStatus": currentStatus,
-            "effectiveStatus": effectiveStatus,
-            "totalBill": billResult["totalBill"],
-            "billBreakDown": billResult["billBreakDown"],
-            "slabWiseEnergyCost": billResult["slabWiseEnergyCost"],
-            "createdAt": datetime.now(timezone.utc),
-        }
-
-        predictionId = await savePrediction(predictionDoc)
-
-        # 8) Response
+        # 8) Response (no DB persistence)
         return successResponse(
             200,
             "Bill predicted successfully",
             data={
-                "predictionId": predictionId,
-                "bucketIndex": mapping["bucketIndex"],
-                "mappedUnits": mappedUnits,
-                "unitsPercentiles": mapping["unitsPercentiles"],
                 "currentStatus": currentStatus,
                 "effectiveStatus": effectiveStatus,
                 "statusWouldChange": effectiveStatus != currentStatus,
@@ -101,8 +83,8 @@ async def handlePredictBill(modelInput: ModelInput, decoded: dict) -> JSONRespon
                 "billBreakDown": billResult["billBreakDown"],
             },
         )
-    except Exception as e:
-        return errorResponse(500, f"Internal server error: {str(e)}")
+    except Exception:
+        return serverErrorResponse("predictionController failed")
 
 # /set-model-input
 async def handleSetModelInput(
@@ -116,8 +98,8 @@ async def handleSetModelInput(
         if await modelInputExists(uid):
             return errorResponse(409, "Model Input already exists")
 
-        # 2) Exclude FPA and QTA
-        data = modelInput.model_dump(exclude={"FPA", "QTA"})
+        # 2) Dump model fields
+        data = modelInput.model_dump()
 
         # 3) Save to Firestore
         await saveModelInput(uid, data)
@@ -125,15 +107,11 @@ async def handleSetModelInput(
         # 4) Success
         return successResponse(
             201,
-            "Model input saved successfully",
-            data={
-                "uid": uid,
-                "docPath": f"ModelInputs/{uid}",
-                "fields": list(data.keys()),
-            },
+            "Your home appliance details have been added successfully.",
+            displayUi=True
         )
-    except Exception as e:
-        return errorResponse(500, f"Internal server error: {str(e)}")
+    except Exception:
+        return serverErrorResponse("predictionController failed")
 
 async def handleUpdateModelInput(
     modelInput: ModelInputUpdate,
@@ -158,12 +136,8 @@ async def handleUpdateModelInput(
         # 4) Success
         return successResponse(
             200,
-            "Model input updated successfully",
-            data={
-                "uid": uid,
-                "docPath": f"ModelInputs/{uid}",
-                "updatedFields": list(data.keys()),
-            },
+            "Your home appliance details have been updated successfully.",
+           displayUi=True
         )
-    except Exception as e:
-        return errorResponse(500, f"Internal server error: {str(e)}")
+    except Exception:
+        return serverErrorResponse("predictionController failed")

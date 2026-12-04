@@ -1,4 +1,6 @@
 
+import logging
+
 from google.cloud import firestore
 from Configuration.gemini_client import extract_from_html
 from Configuration.config import settings
@@ -8,7 +10,9 @@ from Utils.fetchHtml import fetchHTML
 from Utils.extractJson import extractJSON
 from Prompts.tariffDataExtraction import TARIFF_DATA_EXTRACTION_PROMPT
 
+logger = logging.getLogger(__name__)
 URL = settings.tariff_data_extraction_url
+
 
 async def extractTariffRates():
     try:
@@ -17,16 +21,18 @@ async def extractTariffRates():
         rawRes = await extract_from_html(TARIFF_DATA_EXTRACTION_PROMPT, cleaned)
         tariffData = extractJSON(rawRes)
 
-        if not tariffData.get("success"):
-            print(tariffData)
+        if not isinstance(tariffData, dict) or not tariffData.get("success"):
+            logger.warning("Tariff extraction returned unsuccessful response: %s", tariffData)
             return
 
         tariffData["updatedAt"] = firestore.SERVER_TIMESTAMP
 
         db = get_db()
-        await db.collection("TariffRates").document(settings.tariff_data_document_id).update(tariffData)
-        print("__Tariff Rates Data Updated to firestore__")
+        await db.collection("TariffRates").document(settings.tariff_data_document_id).set(
+            tariffData, merge=True
+        )
+        logger.info("Tariff rates updated in Firestore.")
 
-    except Exception as e:
-        print("Error --> ", str(e))
+    except Exception:
+        logger.exception("Failed to extract and update tariff rates")
 

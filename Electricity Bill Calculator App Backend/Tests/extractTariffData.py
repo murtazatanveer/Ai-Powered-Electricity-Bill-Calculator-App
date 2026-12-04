@@ -1,6 +1,5 @@
 import httpx
 import re
-from Configuration.gemini_client import extract_from_html
 from Configuration.config import settings
 import asyncio
 
@@ -297,7 +296,6 @@ async def main():
         print()
         print("─" * 60)
         print("______Sending cleaned html to gemini______")
-        rawRes = await extract_from_html(PROMPT,cleaned)
         print(f"Response length: {len(rawRes)} chars")
         print("Responce is")
         print()

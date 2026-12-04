@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile,Path
+from fastapi import APIRouter, Depends, File, Form, Path, Query, UploadFile
 
 from Dependencies.verifyAuthToken import verifyToken
 from Models.billcalculationModels import BillCalculation
@@ -27,8 +27,11 @@ async def calculateBill(
 
 
 @router.get("/get-readings")
-async def getReadingsRoute(decoded: dict = Depends(verifyToken)):
-    return await handleGetReadings(decoded)
+async def getReadingsRoute(
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    decoded: dict = Depends(verifyToken),
+):
+    return await handleGetReadings(decoded, limit=limit)
 
 @router.get("/get-tariffrates")
 async def getTariffRatesRoute(decoded: dict = Depends(verifyToken)):
@@ -52,8 +55,8 @@ async def deleteReadingRoute(
 @router.post("/meter-reading")
 async def meterReadingRoute(
     billImage: UploadFile = File(...),
-    FPA: Annotated[float, Form()] = 0.0,
-    QTA: Annotated[float, Form()] = 0.0,
+    FPA: Annotated[float, Form(ge=0)] = 0.0,
+    QTA: Annotated[float, Form(ge=0)] = 0.0,
     decoded: dict = Depends(verifyToken),
 ):
     return await handleMeterReading(

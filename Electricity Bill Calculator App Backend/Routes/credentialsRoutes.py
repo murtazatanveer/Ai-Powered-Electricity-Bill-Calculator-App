@@ -18,5 +18,5 @@ async def setCredentials(
     return await handleSetCredentials(credentials, decoded)
 
 @router.get("/{email}")
-async def checkEmailExists(email: Annotated[EmailStr,Path(...,dexcription="Enter your email")]):
+async def checkEmailExists(email: Annotated[EmailStr, Path(..., description="Enter your email")]):
     return await handleEmailExists(email)

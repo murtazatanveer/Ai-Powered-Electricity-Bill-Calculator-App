@@ -1,9 +1,10 @@
-# Services/billDataServices.py
+# Services/BillData/setBillDataService.py
 from datetime import date, datetime
 from typing import Any
 
 from Models.billDataModels import BillData
-from Utils.firestoreHelpers import docExists, setDoc , getDoc
+from Services.Shared.billCalculator import LIFELINE_THRESHOLD, PROTECTED_THRESHOLD
+from Utils.firestoreHelpers import docExists, setDoc
 
 
 # ─────────────────────────────────────────────────────────────
@@ -20,13 +21,13 @@ def validateBillMonth(billData: dict[str, Any]) -> tuple[bool, str]:
 
     if not billMonthStr or readingDate is None:
         return False, (
-            "Could not determine bill month or reading date from the uploaded bill."
+            "Invalid bill image. Please upload a valid electricity bill image."
         )
 
     try:
         billDt = datetime.strptime(billMonthStr.strip(), "%b %Y")
     except ValueError:
-        return False, f"Unrecognized bill month format: {billMonthStr}"
+        return False, "Invalid bill image. Please upload a valid electricity bill image."
 
     today = date.today()
 
@@ -43,8 +44,7 @@ def validateBillMonth(billData: dict[str, Any]) -> tuple[bool, str]:
 
     if billDt.year != expectedYear or billDt.month != expectedMonth:
         return False, (
-            f"Bill is old. Expected bill for "
-            f"{expectedMonth:02d}/{expectedYear}, but got {billMonthStr}."
+            f"This bill is for {billMonthStr}, but we need your latest bill for {expectedMonth:02d}/{expectedYear}. Please upload a recent electricity bill image to continue."
         )
 
     return True, ""
@@ -80,70 +80,59 @@ def validateStatusRules(
         previousReadings.insert(0, currentBill)
 
     if not previousReadings:
-        return False, "No previous readings found in the bill data."
+        return False, "Invalid bill image. Please upload a valid electricity bill image."
 
     if status == "Lifeline":
         if meterPhase != "Single Phase":
             return False, (
-                "Lifeline consumers must have a Single Phase meter. "
-                f"Provided meter phase is {meterPhase}."
+                f"Lifeline consumers must have a single-phase meter. Your meter is {meterPhase}."
             )
 
         units12 = _firstNUnits(previousReadings, 12)
         if len(units12) < 12:
             return False, (
-                f"Lifeline validation requires 12 months of readings; "
-                f"only {len(units12)} available."
+                f"12 months of readings are required for Lifeline validation. Only {len(units12)} months available."
             )
 
-        offenders = [(i, u) for i, u in enumerate(units12) if u > 100]
+        offenders = [(i, u) for i, u in enumerate(units12) if u > LIFELINE_THRESHOLD]
         if offenders:
             monthNames = [r.get("month") for r in previousReadings[:12]]
             bad = ", ".join(f"{monthNames[i]} = {u} units" for i, u in offenders)
             return False, (
-                "Lifeline validation failed, monthly consumption units"
-                f"must be ≤ 100 units for the last 12 months. "
-                f"The following violations were found: {bad}."
+                f"You are not eligible for the Lifeline category because your monthly consumption exceeded {LIFELINE_THRESHOLD} units in the following months: {bad}."
             )
 
     elif status == "Protected":
         units6 = _firstNUnits(previousReadings, 6)
         if len(units6) < 6:
             return False, (
-                f"Protected validation requires 6 months of readings; "
-                f"only {len(units6)} available."
+                f"Protected category eligibility requires 6 months of electricity readings. Only {len(units6)} months are available."
             )
 
-        offenders = [(i, u) for i, u in enumerate(units6) if u > 200]
+        offenders = [(i, u) for i, u in enumerate(units6) if u > PROTECTED_THRESHOLD]
         if offenders:
             monthNames = [r.get("month") for r in previousReadings[:6]]
             bad = ", ".join(f"{monthNames[i]} = {u} units" for i, u in offenders)
             return False, (
-                "Protected validation failed, monthly consumption units"
-                f"must be ≤ 200 units for the last 6 months. "
-                f"The following violations were found: {bad}."
+                f"You are not eligible for the Protected category because your monthly electricity usage exceeded {PROTECTED_THRESHOLD} units in one or more of the last 6 months: {bad}."
             )
 
     elif status == "Not Protected":
         units6 = _firstNUnits(previousReadings, 6)
         if len(units6) < 6:
             return False, (
-                f"Not Protected validation requires 6 months of readings; "
-                f"only {len(units6)} available."
+                f"Not Protected category eligibility requires 6 months of electricity readings. Only {len(units6)} months are available."
             )
 
-        hasHighMonth = any(u > 200 for u in units6)
+        hasHighMonth = any(u > PROTECTED_THRESHOLD for u in units6)
         if not hasHighMonth:
             return False, (
-                "Not Protected validation failed, no month in the last 6 "
-                "shows consumption above 200 units. This usage pattern "
-                "suggests the bill should be Protected, not Unprotected."
+                f"Your electricity consumption has not exceeded {PROTECTED_THRESHOLD} units in any of the last 6 months. Based on this usage, your connection appears to qualify for the Protected category."
             )
 
     else:
         return False, (
-            f"Unknown status: {status}. "
-            "Expected 'Lifeline', 'Protected', or 'Not Protected'."
+            f"Invalid consumer status: {status}. Please select Lifeline, Protected, or Not Protected."
         )
 
     return True, ""
@@ -152,15 +141,13 @@ def validateStatusRules(
 # ─────────────────────────────────────────────────────────────
 # Firestore persistence
 # ─────────────────────────────────────────────────────────────
+async def billDataExists(uid: str) -> bool:
+    return await docExists("BillData", uid)
+
+
 async def saveBillData(uid: str, userBillData: BillData) -> tuple[bool, str]:
-   
     if await docExists("BillData", uid):
         return False, "Bill Data Already Exists"
 
     await setDoc("BillData", uid, userBillData.model_dump())
     return True, ""
-
-
-async def getBillData(uid: str) -> dict | None:
-    """Fetch the BillData document for a user. Returns None if missing."""
-    return await getDoc("BillData", uid)
