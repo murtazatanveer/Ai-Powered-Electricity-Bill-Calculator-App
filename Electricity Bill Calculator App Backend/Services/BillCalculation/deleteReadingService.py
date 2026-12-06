@@ -1,6 +1,45 @@
 # Services/BillCalculation/deleteReadingService.py
+import calendar
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
 from Configuration.firestore_client import get_db
 from Utils.firestoreHelpers import getDoc
+
+PKT = ZoneInfo("Asia/Karachi")
+OUTSIDE_CYCLE_ERROR = "Only readings from your current monthly billing cycle can be deleted."
+
+
+def _currentCycleRange(readingDate: int, today: date) -> tuple[date, date]:
+    """Return inclusive (cycleStart, cycleEnd) for the current monthly cycle."""
+    if today.day > readingDate:
+        prevYear, prevMonth = today.year, today.month
+        endYear, endMonth = (today.year + 1, 1) if today.month == 12 else (today.year, today.month + 1)
+    else:
+        prevYear, prevMonth = (today.year - 1, 12) if today.month == 1 else (today.year, today.month - 1)
+        endYear, endMonth = today.year, today.month
+
+    prevDay = min(readingDate, calendar.monthrange(prevYear, prevMonth)[1])
+    endDay = min(readingDate, calendar.monthrange(endYear, endMonth)[1])
+    cycleStart = date(prevYear, prevMonth, prevDay) + timedelta(days=1)
+    cycleEnd = date(endYear, endMonth, endDay)
+    return cycleStart, cycleEnd
+
+
+def _isReadingInCurrentCycle(createdAt: object, readingDate: object, today: date) -> bool:
+    if not isinstance(createdAt, datetime) or readingDate is None:
+        return False
+    try:
+        rDay = int(readingDate)
+    except (TypeError, ValueError):
+        return False
+    if not 1 <= rDay <= 31:
+        return False
+
+    dtUtc = createdAt if createdAt.tzinfo is not None else createdAt.replace(tzinfo=timezone.utc)
+    readingPktDate = dtUtc.astimezone(PKT).date()
+    cycleStart, cycleEnd = _currentCycleRange(rDay, today)
+    return cycleStart <= readingPktDate <= cycleEnd
 
 
 async def deleteReading(docId: str, uid: str) -> tuple[bool, str]:
@@ -32,8 +71,16 @@ async def deleteReading(docId: str, uid: str) -> tuple[bool, str]:
         if not recentDocs or recentDocs[0].id != docId:
             return False, "Only the latest reading can be deleted."
 
-        # 3) Compute rollback fields for BillData
+        # 3) Verify reading belongs to the user's current monthly billing cycle (PKT)
         billData = await getDoc("BillData", uid)
+        if billData is None or not _isReadingInCurrentCycle(
+            existing.get("createdAt"),
+            billData.get("readingDate"),
+            datetime.now(PKT).date(),
+        ):
+            return False, OUTSIDE_CYCLE_ERROR
+
+        # 4) Compute rollback fields for BillData
         billDataUpdate: dict = {}
 
         if billData is not None:

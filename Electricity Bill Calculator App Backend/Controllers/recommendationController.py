@@ -16,12 +16,12 @@ async def handleSmartRecommendation(decoded: dict) -> JSONResponse:
             if reason == "same_day":
                 return errorResponse(
                     404,
-                    "There isn’t enough billing history yet to generate a recommendation. Please check again after a few more days.",
+                    "We're still learning your electricity usage patterns. Check back in a few days for personalized recommendations.",
                     displayUi=True,
                 )
             return errorResponse(
                 404,
-                "No meter readings are available for your current billing cycle. Please add a meter reading to continue.",
+                "No meter readings are available for your current monthly cycle. Please add a meter reading to continue.",
                 displayUi=True,
             )
 

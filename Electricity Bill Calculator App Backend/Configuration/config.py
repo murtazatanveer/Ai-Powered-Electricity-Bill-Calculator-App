@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     tariff_data_document_id: str                     # required — from .env
 
 
+    # redis
+    redis_url: str
+
+
 @lru_cache
 def get_settings() -> Settings:
     return Settings()

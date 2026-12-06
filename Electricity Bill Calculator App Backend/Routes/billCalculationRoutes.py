@@ -2,6 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, Path, Query, UploadFile
 
+from Dependencies.checkBillingCycle import checkBillingCycle
 from Dependencies.verifyAuthToken import verifyToken
 from Models.billcalculationModels import BillCalculation
 from Controllers.billCalculationController import (
@@ -14,7 +15,11 @@ from Controllers.billCalculationController import (
 )
 
 
-router = APIRouter(prefix="/bill-calculation", tags=["Bill Calculation"])
+router = APIRouter(
+    prefix="/bill-calculation",
+    tags=["Bill Calculation"],
+    dependencies=[Depends(checkBillingCycle)],
+)
 
 
 # 1. Specific paths first
@@ -28,7 +33,7 @@ async def calculateBill(
 
 @router.get("/get-readings")
 async def getReadingsRoute(
-    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    limit: Annotated[int, Query(ge=1, le=15)] = 5,
     decoded: dict = Depends(verifyToken),
 ):
     return await handleGetReadings(decoded, limit=limit)

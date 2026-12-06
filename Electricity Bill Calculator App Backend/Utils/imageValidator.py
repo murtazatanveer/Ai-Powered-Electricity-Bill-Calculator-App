@@ -23,8 +23,7 @@ async def validateImageUpload(
     if image.content_type not in ALLOWED_IMAGE_TYPES:
         return None, errorResponse(
             415,
-            f"Unsupported image format ({image.content_type}). "
-            "Please upload a PNG, JPG, JPEG, WEBP, HEIC, or HEIF image.",
+           f"Your image format ({image.content_type}) isn't supported. Please upload an image in PNG, JPG, JPEG, WEBP, HEIC, or HEIF format.",
             displayUi=True,
         )
 
@@ -35,7 +34,7 @@ async def validateImageUpload(
     if len(imageBytes) > MAX_IMAGE_SIZE:
         return None, errorResponse(
             413,
-            "Image exceeds the 1.5 MB limit. Please upload a smaller image.",
+            "Your image is larger than the 1.5 MB limit. Please upload a smaller image to continue.",
             displayUi=True,
         )
 

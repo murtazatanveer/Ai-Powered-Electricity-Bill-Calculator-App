@@ -7,7 +7,7 @@ logger = logging.getLogger(__name__)
 
 
 class AppHTTPException(HTTPException):
-    """HTTPException carrying an optional displayUi flag for the global handler."""
+    """HTTPException carrying an optional displayUi flag and extra payload fields."""
 
     def __init__(
         self,
@@ -15,9 +15,11 @@ class AppHTTPException(HTTPException):
         detail: str,
         displayUi: bool = False,
         headers: dict[str, str] | None = None,
+        **extra,
     ) -> None:
         super().__init__(status_code=status_code, detail=detail, headers=headers)
         self.displayUi = displayUi
+        self.extra = extra
 
 SERVER_ERROR_MESSAGE = (
     "A network or internal server error occurred. "

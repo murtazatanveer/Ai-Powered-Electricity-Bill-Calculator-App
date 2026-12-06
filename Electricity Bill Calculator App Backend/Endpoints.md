@@ -2,6 +2,8 @@
 
 All protected endpoints verify the Firebase ID token through the `verifyToken` dependency in `Dependencies/verifyAuthToken.py` using the `authToken` request header (prefixed with `Bearer_`). Invalid or expired tokens raise an HTTP `401` error formatted by the global `httpExceptionHandler` in `main.py` using `errorResponse` (`displayUi=False`). Request validation failures across all routes are caught by the global `validationExceptionHandler` in `main.py` and returned as HTTP `422` via `errorResponse` (`displayUi=False`). Unexpected server errors across controllers and unhandled application exceptions (via `unhandledExceptionHandler` in `main.py`) are handled through `serverErrorResponse` in `Utils/responseHelper.py`, which logs the full exception traceback and returns HTTP `500` with `displayUi=True`.
 
+In addition, gated endpoints (all `/bill-calculation`, `/ml-model`, and `/smart-recommendation` routes, plus `GET /bill-data/get-bill-data`) run the user-specific `checkBillingCycle` dependency in `Dependencies/checkBillingCycle.py` after `verifyToken`. Using the user's `BillData/{uid}` document (`readingDate` and `billingHistory[0].month`), it computes the active billing cycle end date in Pakistan time (`Asia/Karachi`, clamping days 29–31 to the closing month's length). While the current PKT date is on or before the cycle end date, requests proceed normally; once past it, the dependency blocks only that user with HTTP `403` (`displayUi=True`, `code="BILLING_CYCLE_EXPIRED"`, and `oneYearPassed`): when 1–11 billing months have passed, `oneYearPassed` is `False` and `data` includes `monthsPassed` and `requiredMonths` (chronological `"Mon YYYY"` strings); when 12 or more months have passed, `oneYearPassed` is `True`, `data` is omitted, and the message prompts the user to upload their latest electricity bill. If `BillData/{uid}` does not exist yet (or lacks valid cycle fields), `checkBillingCycle` passes through so onboarding and endpoint-specific `404`/`409` handling remain unaffected. All `/user` routes, `POST /bill-data`, `POST /bill-data/months-cycle-data/manual`, and `POST /bill-data/bill-cycle-data/image` are excluded from this check.
+
 ---
 
 ## 1. User (`Routes/credentialsRoutes.py` — Prefix: `/user`)
@@ -47,20 +49,20 @@ All protected endpoints verify the Firebase ID token through the `verifyToken` d
 ### 2.1 Upload and Save Initial Bill Data
 
 #### Endpoint Description
-- **Method & Path:** `POST /bill-data`
+- **Method & Path:** `POST /bill-data` (optional query parameter `oneYearPassed`, boolean, default `false`)
 - **Authentication:** Required (`verifyToken` via `authToken` header)
 - **Purpose:** Accepts an uploaded electricity bill image along with user-selected DISCO, consumer tariff status, and meter phase; extracts billing details and 12-month history via Google Gemini OCR; validates tariff eligibility rules; and saves the user's bill profile to the Firestore `BillData` collection.
 
 #### Endpoint Execution Flow
 1. FastAPI validates the multipart form fields (`disco`, `status`, `meterPhase`) against `DiscoType`, `ConsumerStatus`, and `MeterPhase` from `Models/billDataModels.py`, accepts `billImage`, and verifies the Firebase token via `verifyToken`.
 2. The route delegates the request to `handleBillData` in `Controllers/billDataController.py`.
-3. The controller checks `billDataExists` in `Services/BillData/setBillDataService.py` before invoking Gemini OCR; if `BillData/{uid}` already exists, it immediately returns HTTP `409` (`displayUi=True`).
+3. Before invoking Gemini OCR, the controller checks `oneYearPassed`: when `false` (default), it calls `billDataExists` and returns HTTP `409` (`displayUi=True`) if `BillData/{uid}` already exists; when `true`, it fetches `BillData/{uid}` via `getBillData` (returning HTTP `404`, `displayUi=True` if missing) and verifies server-side via `getCycleEndDate` and `getPassedBillingMonths` (PKT) that at least 12 billing months have passed (returning HTTP `403`, `displayUi=True` if not).
 4. The controller calls `validateImageUpload` in `Utils/imageValidator.py` to check allowed MIME types (HTTP `415`), read up to `MAX_IMAGE_SIZE + 1` bytes to verify non-empty bytes (HTTP `400`), and enforce the 1.5 MB size limit (HTTP `413`), returning an `errorResponse` (`displayUi=True`) on failure.
 5. The controller sends the image bytes with `BILL_EXTRACTION_PROMPT` (from `Prompts/billExtractionPrompt.py`) to Google Gemini via `extract_from_image` in `Configuration/gemini_client.py` and parses the JSON response using `extractJSON` in `Utils/extractJson.py`.
 6. If Gemini returns a non-object payload or marks extraction as unsuccessful, the controller returns HTTP `422` via `errorResponse` (`displayUi=True`).
-7. The controller calls `validateStatusRules` in `Services/BillData/setBillDataService.py` (which uses shared `LIFELINE_THRESHOLD` and `PROTECTED_THRESHOLD` from `Services/Shared/billCalculator.py`) to verify that the extracted billing history and meter phase satisfy Lifeline, Protected, or Not Protected rules; failures return HTTP `422` (`displayUi=True`).
-8. The controller prepends `currentBillDetails` onto `previousReadings`, constructs a `BillData` Pydantic model initializing `monthlyRunningUnits` to `unitsPresentReading`, and persists `BillData/{uid}` via `saveBillData` in `Services/BillData/setBillDataService.py` (HTTP `409`, `displayUi=True` if already created concurrently).
-9. The controller returns HTTP `201` via `successResponse` (`displayUi=True`). Pydantic validation errors return HTTP `422` (`displayUi=False`), and unexpected errors return HTTP `500` via `serverErrorResponse`.
+7. When `oneYearPassed` is `true`, the controller first verifies that the extracted `consumerId` matches the stored `consumerId` (returning HTTP `422`, `displayUi=True` on mismatch) before running status rules. It then calls `validateStatusRules` in `Services/BillData/setBillDataService.py` (which uses shared `LIFELINE_THRESHOLD` and `PROTECTED_THRESHOLD` from `Services/Shared/billCalculator.py`) to verify that the extracted billing history and meter phase satisfy Lifeline, Protected, or Not Protected rules; failures return HTTP `422` (`displayUi=True`).
+8. The controller prepends `currentBillDetails` onto `previousReadings` and constructs a `BillData` Pydantic model (including `consumerId`, validated as a non-empty digits-only string with leading zeros preserved, and initializing `monthlyRunningUnits` to `unitsPresentReading`). When `oneYearPassed` is `true`, it overwrites `BillData/{uid}` while deleting all `Readings` documents matching `uid` in batched Firestore writes via `replaceBillData` in `Services/BillData/setBillDataService.py`. When `oneYearPassed` is `false`, it persists `BillData/{uid}` via `saveBillData` (HTTP `409`, `displayUi=True` if already created concurrently).
+9. The controller returns HTTP `200` (when `oneYearPassed=true`) or HTTP `201` (when `oneYearPassed=false`) via `successResponse` (`displayUi=True`). Pydantic validation errors return HTTP `422` (`displayUi=False`), and unexpected errors return HTTP `500` via `serverErrorResponse`.
 
 ---
 
@@ -69,6 +71,7 @@ All protected endpoints verify the Firebase ID token through the `verifyToken` d
 #### Endpoint Description
 - **Method & Path:** `GET /bill-data/get-bill-data`
 - **Authentication:** Required (`verifyToken` via `authToken` header)
+- **Billing Cycle Check:** Required (`checkBillingCycle`; returns HTTP `403` with `code="BILLING_CYCLE_EXPIRED"` and `displayUi=True` once the user's active PKT billing cycle has ended)
 - **Purpose:** Retrieves the authenticated user's saved electricity bill profile and billing history from Firestore.
 
 #### Endpoint Execution Flow
@@ -80,7 +83,46 @@ All protected endpoints verify the Firebase ID token through the `verifyToken` d
 
 ---
 
+### 2.3 Submit Missing Monthly Cycle Readings Manually
+
+#### Endpoint Description
+- **Method & Path:** `POST /bill-data/months-cycle-data/manual`
+- **Authentication:** Required (`verifyToken` via `authToken` header; excluded from `checkBillingCycle`)
+- **Purpose:** Allows a user whose billing cycle has expired by 1 to 11 months to manually submit the closing cumulative meter readings for each required missing month, recalculating monthly bills and tariff status, and updating `BillData/{uid}` (preserving past `Readings` documents).
+
+#### Endpoint Execution Flow
+1. FastAPI validates the JSON body as a list of `ManualMonthCycleEntry` objects (`month`, `units >= 0`) and verifies the Firebase ID token via `verifyToken`, then delegates to `handleManualCycleUpdate` in `Controllers/billDataController.py`.
+2. The controller fetches `BillData/{uid}` via `getBillData` (returning HTTP `404`, `displayUi=True` if missing) and computes the user's required missing months in Pakistan time via `getCycleEndDate` and `getPassedBillingMonths` from `Dependencies/checkBillingCycle.py`.
+3. If 0 months have passed (cycle is still active), the controller returns HTTP `409` (`displayUi=True`); if 12 or more months have passed, it returns HTTP `403` (`displayUi=True`, `oneYearPassed=True`).
+4. The controller fetches current tariff rates via `getTariffRates` (returning HTTP `503`, `displayUi=True` if unavailable) and delegates validation and calculation to `buildUpdatedCycleData` in `Services/BillData/manualCycleUpdateService.py`.
+5. The service verifies that the submitted months match `requiredMonths` exactly (no missing, extra, or duplicate months) and validates sequential meter readings oldest-to-newest (`>= monthlyRunningUnits` for the oldest missing month and `>= previous month` for each subsequent month); any mismatch or ordering error returns HTTP `422` (`displayUi=True`).
+6. For each missing month in chronological order, the service computes consumed units (using `unitsPresentReading` as the start baseline for the oldest missing month), recalculates the user's status (`Lifeline`, `Protected`, or `Not Protected`) from the updated billing history, calculates the month's bill via `calculateBill` (`FPA=0`, `QTA=0`), prepends the entry to `billingHistory`, and trims `billingHistory` to the latest 12 months.
+7. The controller persists the updated `billingHistory`, `unitsPresentReading`, `monthlyRunningUnits`, and `status` to `BillData/{uid}` via `applyManualCycleUpdate` (past `Readings` documents are preserved).
+8. The controller returns HTTP `200` via `successResponse` (`displayUi=True`) with `status`, `unitsPresentReading`, `monthsAdded`, and `addedEntries` in `data`; unexpected errors return HTTP `500` via `serverErrorResponse`.
+
+---
+
+### 2.4 Submit Missing Monthly Cycle Readings via Bill Image
+
+#### Endpoint Description
+- **Method & Path:** `POST /bill-data/bill-cycle-data/image`
+- **Authentication:** Required (`verifyToken` via `authToken` header; excluded from `checkBillingCycle`)
+- **Purpose:** Extracts 1 to 11 missing billing months and their monthly consumed units from an uploaded electricity bill image via Google Gemini OCR, verifies the user's `consumerId`, recalculates monthly bills and tariff status, and updates `BillData/{uid}` (preserving past `Readings` documents).
+
+#### Endpoint Execution Flow
+1. FastAPI accepts `billImage` (multipart file upload) and verifies the Firebase ID token via `verifyToken`, then delegates to `handleImageCycleUpdate` in `Controllers/billDataController.py`.
+2. The controller validates the uploaded image via `validateImageUpload` (`415` unsupported type, `400` empty, `413` over 1.5 MB).
+3. Before calling Gemini, the controller fetches `BillData/{uid}` (`404` if missing), verifies a stored `consumerId` exists (`422` if missing), and computes the user's required missing months in Pakistan time via `getCycleEndDate` and `getPassedBillingMonths` (`409` if 0 months passed, `403` with `oneYearPassed=True` if 12 or more months passed).
+4. The controller builds the prompt via `buildImageCyclePrompt` in `Services/BillData/imageCycleUpdateService.py` (using `Prompts/billCycleExtractionPrompt.py` and injecting `requiredMonths` as JSON) and sends the image to Gemini via `extract_from_image`.
+5. The controller parses Gemini's response with `extractJSON`. If `success` is `false`, it returns the model's invalid bill JSON directly with HTTP `422`. If `success` is `true`, it verifies `consumerId` matches the stored `consumerId` (`422`, `displayUi=True` on mismatch).
+6. The controller fetches current tariff rates via `getTariffRates` (`503` if unavailable) and delegates validation and calculation to `buildUpdatedCycleDataFromImage`, which verifies `monthsData` matches `requiredMonths` with non-negative integer units, resolves status before calculating each month's bill (`FPA=0`, `QTA=0`), prepends each completed entry at index `0`, trims `billingHistory` to 12 entries, and adds total consumed units to `unitsPresentReading` and `monthlyRunningUnits`.
+7. The controller persists the `BillData/{uid}` update via `applyManualCycleUpdate` (preserving past `Readings` documents), then returns HTTP `200` via `successResponse` (`displayUi=True`) with `status`, `unitsPresentReading`, `monthsAdded`, and `addedEntries` in `data`.
+
+---
+
 ## 3. BillCalculation (`Routes/billCalculationRoutes.py` — Prefix: `/bill-calculation`)
+
+All endpoints on this router require `checkBillingCycle` (`Dependencies/checkBillingCycle.py`), returning HTTP `403` with `code="BILLING_CYCLE_EXPIRED"` and `displayUi=True` once the authenticated user's active PKT billing cycle has ended.
 
 ### 3.1 Calculate Bill from Manual Meter Reading
 
@@ -162,7 +204,7 @@ All protected endpoints verify the Firebase ID token through the `verifyToken` d
 2. The controller calls `deleteReading` in `Services/BillCalculation/deleteReadingService.py`.
 3. `deleteReading` fetches `Readings/{docId}` and verifies existence and ownership (`uid` match); if missing or unauthorized, it returns a not-found result and the controller responds with HTTP `404` (`displayUi=False`).
 4. It queries the user's two most recent readings in `Readings` (ordered by `createdAt` descending, limit 2) and verifies that `docId` is the newest reading; if it is an older reading, the controller returns HTTP `409` (`displayUi=True`).
-5. It reads `BillData/{uid}` and calculates the rollback `monthlyRunningUnits` (from the previous remaining reading's `consumedUnits` + `unitsPresentReading`, or back to `unitsPresentReading` if none remain) and reverts `status` to `previousStatus` if `statusUpdated` was true.
+5. It reads `BillData/{uid}` and verifies that the reading's `createdAt` date (in Pakistan time) falls within the user's current monthly billing cycle (`readingDate`, failing closed with HTTP `409` and `displayUi=True` if outside the current cycle or if `createdAt`/`readingDate` is missing). It then calculates the rollback `monthlyRunningUnits` (from the previous remaining reading's `consumedUnits` + `unitsPresentReading`, or back to `unitsPresentReading` if none remain) and reverts `status` to `previousStatus` if `statusUpdated` was true.
 6. It commits the deletion of `Readings/{docId}` and the `BillData/{uid}` rollback update atomically in a single Firestore write batch.
 7. On success, the controller returns HTTP `200` via `successResponse` (`displayUi=True`). If deletion fails due to an internal error, the controller returns HTTP `500` via `serverErrorResponse`.
 
@@ -186,6 +228,8 @@ All protected endpoints verify the Firebase ID token through the `verifyToken` d
 ---
 
 ## 4. Prediction (`Routes/predictionRoutes.py` — Prefix: `/ml-model`)
+
+All endpoints on this router require `checkBillingCycle` (`Dependencies/checkBillingCycle.py`), returning HTTP `403` with `code="BILLING_CYCLE_EXPIRED"` and `displayUi=True` once the authenticated user's active PKT billing cycle has ended.
 
 ### 4.1 Predict Next Monthly Electricity Bill
 
@@ -240,6 +284,8 @@ All protected endpoints verify the Firebase ID token through the `verifyToken` d
 ---
 
 ## 5. Recommendation (`Routes/recommendationRoutes.py` — Prefix: `/smart-recommendation`)
+
+All endpoints on this router require `checkBillingCycle` (`Dependencies/checkBillingCycle.py`), returning HTTP `403` with `code="BILLING_CYCLE_EXPIRED"` and `displayUi=True` once the authenticated user's active PKT billing cycle has ended.
 
 ### 5.1 Generate Smart Consumption Recommendation
 

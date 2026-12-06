@@ -3,6 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
+from Dependencies.checkBillingCycle import checkBillingCycle
 from Dependencies.verifyAuthToken import verifyToken
 from Models.mlInputModel import ModelInput,ModelInputUpdate
 from Controllers.predictionController import (
@@ -12,7 +13,11 @@ from Controllers.predictionController import (
 )
 
 
-router = APIRouter(prefix="/ml-model",tags=["ML Model Prediction"])
+router = APIRouter(
+    prefix="/ml-model",
+    tags=["ML Model Prediction"],
+    dependencies=[Depends(checkBillingCycle)],
+)
 
 
 @router.get("")

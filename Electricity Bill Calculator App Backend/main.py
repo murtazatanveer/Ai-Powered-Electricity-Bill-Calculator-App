@@ -86,10 +86,12 @@ app.add_middleware(
 
 @app.exception_handler(StarletteHTTPException)
 async def httpExceptionHandler(request: Request, exc: StarletteHTTPException):
+    extra = getattr(exc, "extra", None) or {}
     response = errorResponse(
         exc.status_code,
         str(exc.detail),
         displayUi=getattr(exc, "displayUi", False),
+        **extra,
     )
     if exc.headers:
         response.headers.update(exc.headers)

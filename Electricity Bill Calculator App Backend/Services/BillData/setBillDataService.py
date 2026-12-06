@@ -4,6 +4,7 @@ from typing import Any
 
 from Models.billDataModels import BillData
 from Services.Shared.billCalculator import LIFELINE_THRESHOLD, PROTECTED_THRESHOLD
+from Configuration.firestore_client import get_db
 from Utils.firestoreHelpers import docExists, setDoc
 
 
@@ -21,13 +22,13 @@ def validateBillMonth(billData: dict[str, Any]) -> tuple[bool, str]:
 
     if not billMonthStr or readingDate is None:
         return False, (
-            "Invalid bill image. Please upload a valid electricity bill image."
+            "Unable to verify this bill image. Please upload a valid, clearly visible electricity bill."
         )
 
     try:
         billDt = datetime.strptime(billMonthStr.strip(), "%b %Y")
     except ValueError:
-        return False, "Invalid bill image. Please upload a valid electricity bill image."
+        return False, "Unable to verify this bill image. Please upload a valid, clearly visible electricity bill."
 
     today = date.today()
 
@@ -44,7 +45,7 @@ def validateBillMonth(billData: dict[str, Any]) -> tuple[bool, str]:
 
     if billDt.year != expectedYear or billDt.month != expectedMonth:
         return False, (
-            f"This bill is for {billMonthStr}, but we need your latest bill for {expectedMonth:02d}/{expectedYear}. Please upload a recent electricity bill image to continue."
+            f"This bill is from {billMonthStr}. Please upload your {date(expectedYear, expectedMonth, 1).strftime('%b %Y')} bill to continue."
         )
 
     return True, ""
@@ -80,18 +81,18 @@ def validateStatusRules(
         previousReadings.insert(0, currentBill)
 
     if not previousReadings:
-        return False, "Invalid bill image. Please upload a valid electricity bill image."
+        return False, "Unable to verify this bill image. Please upload a valid, clearly visible electricity bill."
 
     if status == "Lifeline":
         if meterPhase != "Single Phase":
             return False, (
-                f"Lifeline consumers must have a single-phase meter. Your meter is {meterPhase}."
+                f"The Lifeline category is only available for single-phase meters, and yours is {meterPhase}."
             )
 
         units12 = _firstNUnits(previousReadings, 12)
         if len(units12) < 12:
             return False, (
-                f"12 months of readings are required for Lifeline validation. Only {len(units12)} months available."
+                f"We need 12 months of readings to verify Lifeline status, but only {len(units12)} months are available."
             )
 
         offenders = [(i, u) for i, u in enumerate(units12) if u > LIFELINE_THRESHOLD]
@@ -99,14 +100,14 @@ def validateStatusRules(
             monthNames = [r.get("month") for r in previousReadings[:12]]
             bad = ", ".join(f"{monthNames[i]} = {u} units" for i, u in offenders)
             return False, (
-                f"You are not eligible for the Lifeline category because your monthly consumption exceeded {LIFELINE_THRESHOLD} units in the following months: {bad}."
+                f"You aren't eligible for Lifeline status because monthly usage went over {LIFELINE_THRESHOLD} units in: {bad}."
             )
 
     elif status == "Protected":
         units6 = _firstNUnits(previousReadings, 6)
         if len(units6) < 6:
             return False, (
-                f"Protected category eligibility requires 6 months of electricity readings. Only {len(units6)} months are available."
+                f"We need 6 months of readings to verify Protected status, but only {len(units6)} months are available."
             )
 
         offenders = [(i, u) for i, u in enumerate(units6) if u > PROTECTED_THRESHOLD]
@@ -114,25 +115,25 @@ def validateStatusRules(
             monthNames = [r.get("month") for r in previousReadings[:6]]
             bad = ", ".join(f"{monthNames[i]} = {u} units" for i, u in offenders)
             return False, (
-                f"You are not eligible for the Protected category because your monthly electricity usage exceeded {PROTECTED_THRESHOLD} units in one or more of the last 6 months: {bad}."
+                f"You aren't eligible for Protected status because monthly usage went over {PROTECTED_THRESHOLD} units in: {bad}."
             )
 
     elif status == "Not Protected":
         units6 = _firstNUnits(previousReadings, 6)
         if len(units6) < 6:
             return False, (
-                f"Not Protected category eligibility requires 6 months of electricity readings. Only {len(units6)} months are available."
+                f"We need 6 months of readings to verify Not Protected status, but only {len(units6)} months are available."
             )
 
         hasHighMonth = any(u > PROTECTED_THRESHOLD for u in units6)
         if not hasHighMonth:
             return False, (
-                f"Your electricity consumption has not exceeded {PROTECTED_THRESHOLD} units in any of the last 6 months. Based on this usage, your connection appears to qualify for the Protected category."
+                f"Your usage stayed within {PROTECTED_THRESHOLD} units over the last 6 months, so your connection appears to qualify for Protected status."
             )
 
     else:
         return False, (
-            f"Invalid consumer status: {status}. Please select Lifeline, Protected, or Not Protected."
+            f"We didn't recognize '{status}' as a consumer category. Please pick Lifeline, Protected, or Not Protected to continue."
         )
 
     return True, ""
@@ -151,3 +152,25 @@ async def saveBillData(uid: str, userBillData: BillData) -> tuple[bool, str]:
 
     await setDoc("BillData", uid, userBillData.model_dump())
     return True, ""
+
+
+async def replaceBillData(uid: str, userBillData: BillData) -> None:
+    db = get_db()
+    billRef = db.collection("BillData").document(uid)
+
+    readingRefs = [
+        doc.reference
+        async for doc in db.collection("Readings").where("uid", "==", uid).stream()
+    ]
+
+    batch = db.batch()
+    batch.set(billRef, userBillData.model_dump())
+    ops = 1
+    for ref in readingRefs:
+        if ops >= 450:
+            await batch.commit()
+            batch = db.batch()
+            ops = 0
+        batch.delete(ref)
+        ops += 1
+    await batch.commit()

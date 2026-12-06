@@ -16,6 +16,7 @@ Stores the user's electricity bill profile, meter details, and historical billin
 | Field                 | Type         | Description                                                                    |
 | --------------------- | ------------ | ------------------------------------------------------------------------------ |
 | `billingHistory`      | Array\<Map\> | Monthly billing history. Each map entry contains `month`, `bill`, and `units`. |
+| `consumerId`          | String       | Consumer ID printed on the electricity bill (digits-only, preserving leading zeros). |
 | `consumerName`        | String       | Consumer name printed on the electricity bill.                                 |
 | `disco`               | String       | Electricity distribution company (e.g., IESCO, PESCO, LESCO).                  |
 | `meterPhase`          | String       | Meter phase type (e.g., single phase or three phase).                          |

@@ -7,35 +7,42 @@ Analyze the uploaded electricity bill image and extract the required information
 Extract ALL of the following:
 
 1. `consumerName`
-   - Type: string
-   - Extract the consumer's name exactly as written on the bill.
+  - Type: string
+  - Extract the consumer's name exactly as written on the bill.
 
 2. `currentBillDetails`: Current Bill Details must contain information about the current month's electricity bill shown in the provided image. The received image represents the current month's bill issued by the electricity provider.
-   - Type: object, and it contains month , units and electricity bill of current month
-     - `month`: string in `MMM YYYY` format, such as `Aug 2026`
-     - `units`: integer representing electricity units consumed during that month
-     - `bill`: integer representing the bill amount for that month
+- Type: object, and it contains month , units and electricity bill of current month
+  - `month`: string in `MMM YYYY` format, such as `Aug 2026`
+    - `units`: integer representing electricity units consumed during that month
+      - If the current month's units are not mentioned on the bill, calculate it as `Present Reading - Previous Reading`.
+    - `bill`: integer representing the bill amount for that month
 
 3. `readingDate`
-   - Type: integer
-   - Extract ONLY the day/date number on which the meter reading was taken.
-   - Do not return the month or year.
-   - Example: If the reading date is `14-Aug-2026`, return `14`.
+- Type: integer
+  - Extract ONLY the day/date number on which the meter reading was taken.
+  - Do not return the month or year.
+  - Example: If the reading date is `14-Aug-2026`, return `14`.
 
 4. `unitsPresentReading`
-   - Type: integer
-   - Extract the current/present meter reading from the bill.
-   - Do not return the electricity units consumed for the month.
-   - This must be the meter's PRESENT READING value.
-   - Example: If the bill shows `Present Reading: 7114`, return `7114`.
+- Type: integer
+  - Extract the current/present meter reading from the bill.
+  - Do not return the electricity units consumed for the month.
+  - This must be the meter's PRESENT READING value.
+  - Example: If the bill shows `Present Reading: 7114`, return `7114`.
 
 5. `previousReadings`
-   - Type: array of objects.
-   - This array must contain the previous 12 months' records.
-   - Each object must contain:
-     - `month`: string in `MMM YYYY` format, such as `Aug 2026`
-     - `units`: integer representing electricity units consumed during that month
-     - `bill`: integer representing the bill amount for that month
+- Type: array of objects.
+  - This array must contain the previous 12 months' records.
+  - Each object must contain:
+    - `month`: string in `MMM YYYY` format, such as `Aug 2026`
+    - `units`: integer representing electricity units consumed during that month
+    - `bill`: integer representing the bill amount for that month
+
+6. `consumerId`
+- Type: string
+  - Extract the Consumer ID exactly as written on the bill (preserving any leading zeros).
+  - Do not return the Reference Number or Meter Number.
+  - Example: If the bill shows `Consumer ID: 0123456789`, return `"0123456789"`.
 
 ## Required Output
 
@@ -45,7 +52,8 @@ Let's suppose the current Month whose image you have received is "Aug 2026", the
 {
   "success": true,
   "message": "Data Fetched from Bill",
-  "consumerName": "TANVEER AHMAD\nFATEH ALI\nKOT PEHPRA\nP.D.KHAN",
+  "consumerName": "TANVEER AHMAD",
+  "consumerId": "0123456789",
   "currentBillDetails": {
     "month": "Aug 2026",
     "units": 45,
@@ -124,11 +132,12 @@ The `previousReadings` array must contain previous 12 months, month , units and 
 Return the invalid bill JSON object if ANY of the following conditions or any other error occurs:
 
 - The image is blurry.
-- The text is unreadable.
+- The text is unreadable. 
 - The uploaded image is not an electricity bill.
 - The wrong document/image was uploaded.
 - One or more required fields cannot be identified reliably.
 - The consumer name cannot be identified reliably.
+- The consumer ID cannot be identified reliably.
 - The current bill units , bill ,month and year cannot be identified reliably.
 - The reading date cannot be identified reliably.
 - The present meter readings cannot be identified reliably.
@@ -141,7 +150,7 @@ Return the invalid bill JSON object if ANY of the following conditions or any ot
 For ANY invalid case, return ONLY:
 
 {
-  "message": "Invalid bill image. Please upload a valid electricity bill image.",
+  "message": "Unable to verify this bill image. Please upload a valid, clearly visible electricity bill.",
   "success": false,
   "displayUi":true
 }
@@ -152,6 +161,8 @@ Important note about previous record : In ,previousReadings', include informatio
 
 - Do not guess, estimate, infer, or invent missing values.
 - Do not use information that is not visible or reliably readable in the image.
+- Carefully distinguish `Consumer ID` from `Reference No.` and `Meter No.`.
+- `consumerId` must be returned as a string preserving any leading zeros.
 - Carefully distinguish `Present Reading` from `Units Consumed`.
 - `unitsPresentReading` must contain the meter's present reading, not the monthly consumption.
 - `units` inside `previousReadings` must contain the monthly electricity consumption.
@@ -185,7 +196,7 @@ The response must always be exactly one of the two JSON response types defined a
 
 If the uploaded image is not an electricity bill or does not appear to be an electricity bill, return the "Invalid Bill" JSON object.
 
-Note: Response must be JSON in any case. The response must start with `{` and end with `}`.
+Note: Response must be JSON in any case. The response must start with `{` and end with `}` and If any individual data field in the image is blurry or unreadable, return an invalid JSON response.
 
 The JSON must be valid and directly parseable by a backend application.
 """

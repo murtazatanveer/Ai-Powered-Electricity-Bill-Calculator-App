@@ -44,7 +44,7 @@ async def handlePredictBill(
         # 4) Quantile mapping → Pakistani units
         mapping = mapPredictionToUnits(predictedBill, billingHistory)
         if not mapping.get("success"):
-            return errorResponse(422, mapping.get("reason", "Not enough billing history to predict your next monthly bill."),displayUi=True)
+            return errorResponse(422, mapping.get("reason", "Not enough billing history yet to predict next month's bill. Please check again after a few more billing cycles."),displayUi=True)
 
         mappedUnits = int(round(mapping["mappedUnits"]))
 
@@ -59,7 +59,7 @@ async def handlePredictBill(
         # 6) Fetch tariff rates
         tariffData = await getTariffRates()
         if tariffData is None:
-            return serverErrorResponse("Tariff rates missing in handlePredictBill")
+            return serverErrorResponse("We couldn't find the latest tariff rates to calculate your bill right now. Please try again in a little while.")
 
         # 7) Calculate the bill using the EFFECTIVE status
         billResult = calculateBill(
@@ -73,7 +73,7 @@ async def handlePredictBill(
         # 8) Response (no DB persistence)
         return successResponse(
             200,
-            "Bill predicted successfully",
+            "Your next monthly bill has been predicted",
             data={
                 "currentStatus": currentStatus,
                 "effectiveStatus": effectiveStatus,

@@ -2,7 +2,6 @@
 """
 Smart Recommendation service.
 """
-
 import calendar
 from datetime import date, datetime
 from statistics import mean
@@ -24,7 +23,7 @@ from Services.Shared.billCalculator import (
 # ─────────────────────────────────────────────────────────────
 # Constants
 # ─────────────────────────────────────────────────────────────
-HISTORY_WINDOW = 12
+HISTORY_WINDOW = 6
 
 NEXT_STATUS_MAP = {
     "Lifeline": ("Protected", LIFELINE_THRESHOLD),
@@ -38,7 +37,7 @@ NEXT_STATUS_MAP = {
 # ─────────────────────────────────────────────────────────────
 def _cycleStartDate(readingDate: int, today: date) -> date:
     """Return the date the current cycle started."""
-    if today.day >= readingDate:
+    if today.day > readingDate:
         year, month = today.year, today.month
     else:
         if today.month == 1:
@@ -52,7 +51,7 @@ def _cycleStartDate(readingDate: int, today: date) -> date:
 
 def _nextReadingDate(readingDate: int, today: date) -> date:
     """Return the next reading date."""
-    if today.day < readingDate:
+    if today.day <= readingDate:
         year, month = today.year, today.month
     elif today.month == 12:
         year, month = today.year + 1, 1
@@ -180,7 +179,7 @@ async def generateSmartRecommendation(uid: str) -> tuple[dict[str, Any] | None, 
     headlineParts = []
     if historicalAverage:
         headlineParts.append(
-            f"At your current usage rate, you're expected to consume approximately {int(projectedMonthUnits)} units by the end of this monthly billing cycle"
+            f"If your usage stays the same, you'll likely reach around {int(projectedMonthUnits)} units by the end of this month."
         )
         if percentageVsAverage and percentageVsAverage > 0:
             headlineParts.append(
@@ -192,7 +191,7 @@ async def generateSmartRecommendation(uid: str) -> tuple[dict[str, Any] | None, 
             )
     else:
         headlineParts.append(
-            f"At your current usage rate, you're expected to consume approximately {int(projectedMonthUnits)} units by the end of this monthly billing cycle"
+            f"If your usage stays the same, you'll likely reach around {int(projectedMonthUnits)} units by the end of this month."
         )
     headline = " ".join(headlineParts)
 
@@ -200,23 +199,27 @@ async def generateSmartRecommendation(uid: str) -> tuple[dict[str, Any] | None, 
     if dailyRateChangePercent is not None:
         direction = "faster" if dailyRateChangePercent > 0 else "slower"
         suggestions.append(
-            f"Your daily electricity usage is {abs(dailyRateChangePercent):.0f}% {direction} than your usual."
+            f"Your daily usage is {abs(dailyRateChangePercent):.0f}% {direction} than your normal average."
         )
 
     if willCrossThreshold and nextThreshold:
         excess = round(projectedMonthUnits - nextThreshold, 2)
         suggestions.append(
-            f"You're projected to exceed the {nextThreshold} units limit for the {currentStatus} category and move to {nextStatus} by the end of your current monthly billing cycle. Reduce your usage by approximately {int(excess)} units to remain in the {currentStatus} category."
+            f"You're projected to exceed {nextThreshold} units and move from {currentStatus} to {nextStatus} by the end of this month."
         )
-
-    if billImpact:
+        if daysRemaining > 0:
+            reduceAverage = round(float(excess / daysRemaining), 1)
+            suggestions.append(f"Reduce your daily usage by {reduceAverage} units to stay in the {currentStatus} category through the end of this billing cycle.")
+            suggestions.append(f"To stay in the {currentStatus} category, try keeping your daily usage around {abs(averageDailyRate - reduceAverage):.1f} units until this billing cycle ends.")
+        
+    if daysRemaining == 0:
         suggestions.append(
-            f"Exceeding this limit could increase your electricity bill by approximately Rs {billImpact['difference']:.0f} this month"
+            "Today is your monthly meter reading date."
         )
-
-    if daysRemaining <= 3:
+    elif daysRemaining <= 3:
+        dayLabel = "day" if daysRemaining == 1 else "days"
         suggestions.append(
-            f"Your next meter reading date is very close, with only {daysRemaining} days remaining."
+            f"Your next meter reading is just {daysRemaining} {dayLabel} away!"
         )
 
     # 11) Assemble

@@ -24,7 +24,7 @@ Contains multiple service files organized into `PascalCase` route subfolders (`S
 
 ### 5. Dependencies
 
-Contains project middleware and dependencies.
+Contains FastAPI route dependencies, including `verifyAuthToken.py` (Firebase ID token verification) and `checkBillingCycle.py` (user-specific Pakistan-time billing-cycle check applied to gated routes).
 
 ### 6. Models
 
