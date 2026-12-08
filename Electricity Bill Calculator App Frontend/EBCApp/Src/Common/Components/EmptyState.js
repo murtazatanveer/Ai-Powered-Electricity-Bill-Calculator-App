@@ -7,11 +7,14 @@ import {
   BORDER_RADIUS,
   SHADOWS,
 } from "../../Theme/colors";
+import PrimaryButton from "./PrimaryButton";
 
 const EmptyState = ({
   icon = "file-tray-outline",
   title = "Nothing here yet",
   message = "",
+  actionLabel = "",
+  onAction = null,
 }) => (
   <View style={styles.container}>
     <View style={styles.illustrationWrap}>
@@ -41,6 +44,15 @@ const EmptyState = ({
       <View style={styles.dividerDot} />
       <View style={styles.dividerLine} />
     </View>
+
+    {actionLabel && onAction ? (
+      <PrimaryButton
+        title={actionLabel}
+        onPress={onAction}
+        iconName="refresh-outline"
+        style={styles.actionButton}
+      />
+    ) : null}
   </View>
 );
 
@@ -148,6 +160,10 @@ const styles = StyleSheet.create({
     borderRadius: BORDER_RADIUS.circle,
     backgroundColor: COLORS.primary,
     opacity: 0.5,
+  },
+  actionButton: {
+    marginTop: SPACING.lg,
+    minWidth: 160,
   },
 });
 

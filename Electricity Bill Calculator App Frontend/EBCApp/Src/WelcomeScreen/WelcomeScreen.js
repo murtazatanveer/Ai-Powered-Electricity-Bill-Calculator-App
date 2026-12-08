@@ -3,11 +3,11 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   StatusBar,
   Animated,
   Easing,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { COLORS, SPACING, TYPOGRAPHY, BORDER_RADIUS } from "../Theme/colors";
 import BrandHeader from "../Common/Components/BrandHeader";
 import PrimaryButton from "../Common/Components/PrimaryButton";

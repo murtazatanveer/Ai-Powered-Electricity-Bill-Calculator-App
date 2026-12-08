@@ -2,6 +2,7 @@
 
 import {
   createUserWithEmailAndPassword,
+  deleteUser,
   signInWithEmailAndPassword,
   sendPasswordResetEmail,
   sendEmailVerification,
@@ -14,9 +15,9 @@ import { auth } from "./FirebaseConfig";
  * Create a new account and set the displayName.
  * Returns { success, user, error }.
  *
- * A verification email is dispatched automatically (non-blocking).
- * The caller does not need to pass or store the ID token — apiClient
- * fetches a fresh token from Firebase on every request.
+ * Callers should invoke `sendVerificationEmail(user)` after any required
+ * backend registration succeeds, and `deleteAuthUser(user)` to roll back on
+ * failure.
  */
 export const signUpWithEmail = async (email, password, fullName) => {
   try {
@@ -30,16 +31,37 @@ export const signUpWithEmail = async (email, password, fullName) => {
       await updateProfile(credential.user, { displayName: fullName.trim() });
     }
 
-    // Fire-and-forget — signup succeeds even if verification email fails
-    try {
-      await sendEmailVerification(credential.user);
-    } catch {
-      // Non-fatal — the account is already created
-    }
-
     return { success: true, user: credential.user, error: null };
   } catch (error) {
     return { success: false, user: null, error };
+  }
+};
+
+/**
+ * Send an email verification link to a Firebase user (non-fatal).
+ * Returns { success, error }.
+ */
+export const sendVerificationEmail = async (user) => {
+  if (!user) return { success: false, error: null };
+  try {
+    await sendEmailVerification(user);
+    return { success: true, error: null };
+  } catch (error) {
+    return { success: false, error };
+  }
+};
+
+/**
+ * Delete a newly created Firebase Auth user (used to roll back failed signup).
+ * Returns { success, error }.
+ */
+export const deleteAuthUser = async (user) => {
+  if (!user) return { success: false, error: null };
+  try {
+    await deleteUser(user);
+    return { success: true, error: null };
+  } catch (error) {
+    return { success: false, error };
   }
 };
 

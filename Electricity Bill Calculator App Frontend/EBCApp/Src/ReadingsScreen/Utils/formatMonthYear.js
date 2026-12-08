@@ -66,7 +66,12 @@ export const MONTH_OPTIONS = MONTHS.map((name, idx) => ({
   value: idx + 1,
 }));
 
-export const YEARS = [2024, 2025, 2026];
+const START_YEAR = 2024;
+const CURRENT_YEAR = Math.max(START_YEAR, new Date().getFullYear());
+export const YEARS = Array.from(
+  { length: CURRENT_YEAR - START_YEAR + 1 },
+  (_, idx) => START_YEAR + idx,
+);
 
 export const STATUS_OPTIONS = ["Protected", "Not Protected", "Lifeline"];
 

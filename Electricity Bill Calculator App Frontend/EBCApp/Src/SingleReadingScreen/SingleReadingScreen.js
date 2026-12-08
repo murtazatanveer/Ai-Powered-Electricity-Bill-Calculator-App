@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
   StyleSheet,
   ScrollView,
   Animated,
   StatusBar,
-  SafeAreaView,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { COLORS, SPACING } from "../Theme/colors";
 
@@ -20,7 +20,7 @@ import SlabBreakdownCard from "../Common/Components/SlabBreakdownCard";
 import BillBreakdownCard from "../Common/Components/BillBreakdownCard";
 import SingleReadingSkeleton from "./Components/SingleReadingSkeleton";
 
-import apiClient from "../Config/apiClient";
+import apiClient, { getDisplayMessage } from "../Config/apiClient";
 import { API_ENDPOINTS } from "../Config/ApiEndpoint";
 
 const SingleReadingScreen = ({ navigation, route }) => {
@@ -38,17 +38,15 @@ const SingleReadingScreen = ({ navigation, route }) => {
   const heroOpacity = useRef(new Animated.Value(0)).current;
   const sectionsOpacity = useRef(new Animated.Value(0)).current;
 
-  // ---------- Fetch the single reading on mount ----------
-  useEffect(() => {
-    if (!readingDocId) {
-      setIsLoading(false);
-      setLoadError("No reading reference was provided.");
-      return;
-    }
+  // ---------- Fetch helper ----------
+  const fetchReading = useCallback(
+    async (activeRef = { current: true }) => {
+      if (!readingDocId) {
+        setIsLoading(false);
+        setLoadError("No reading reference was provided.");
+        return;
+      }
 
-    let isMounted = true;
-
-    const fetchReading = async () => {
       setIsLoading(true);
       setLoadError("");
 
@@ -57,7 +55,7 @@ const SingleReadingScreen = ({ navigation, route }) => {
           API_ENDPOINTS.READINGS.GET_BY_ID(readingDocId),
         );
 
-        if (!isMounted) return;
+        if (!activeRef.current) return;
 
         // ---- Auth errors during logout are expected — ignore silently ----
         if (result.status === 401 || result.status === 422) {
@@ -68,23 +66,34 @@ const SingleReadingScreen = ({ navigation, route }) => {
           setReading(result.data);
         } else {
           setLoadError(
-            result.message || "Could not load this reading. Please try again.",
+            getDisplayMessage(
+              result,
+              "Could not load this reading. Please try again.",
+            ),
           );
         }
       } catch {
-        if (!isMounted) return;
+        if (!activeRef.current) return;
         setLoadError("Could not load this reading. Please try again.");
       } finally {
-        if (isMounted) setIsLoading(false);
+        if (activeRef.current) setIsLoading(false);
       }
-    };
+    },
+    [readingDocId],
+  );
 
-    fetchReading();
-
+  // ---------- Fetch the single reading on mount ----------
+  useEffect(() => {
+    const activeRef = { current: true };
+    fetchReading(activeRef);
     return () => {
-      isMounted = false;
+      activeRef.current = false;
     };
-  }, [readingDocId]);
+  }, [fetchReading]);
+
+  const handleRetry = useCallback(() => {
+    fetchReading({ current: true });
+  }, [fetchReading]);
 
   // ---------- Entry animation (runs when data lands) ----------
   useEffect(() => {
@@ -161,6 +170,8 @@ const SingleReadingScreen = ({ navigation, route }) => {
             icon="document-text-outline"
             title="No reading data"
             message={loadError || "We couldn't load this reading."}
+            actionLabel={readingDocId ? "Retry" : ""}
+            onAction={readingDocId ? handleRetry : null}
           />
         </View>
       </SafeAreaView>

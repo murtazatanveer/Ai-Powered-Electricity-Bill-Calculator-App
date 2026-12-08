@@ -1,6 +1,51 @@
 import { apiEndPoint } from "./ApiEndpoint";
 import { auth } from "./FirebaseConfig";
 
+const JSON_TIMEOUT_MS = 15000;
+const FORM_TIMEOUT_MS = 45000;
+
+export const NETWORK_ERROR_MESSAGE =
+  "Network error. Please check your internet connection and try again later.";
+
+let unauthorizedHandler = null;
+let handlingUnauthorized = false;
+
+/**
+ * Register a global callback invoked when an authenticated request fails with
+ * HTTP 401 even after a forced token refresh (e.g. revoked or expired session).
+ */
+export const registerUnauthorizedHandler = (handler) => {
+  unauthorizedHandler = typeof handler === "function" ? handler : null;
+};
+
+const notifyUnauthorized = () => {
+  if (!unauthorizedHandler || handlingUnauthorized) return;
+  handlingUnauthorized = true;
+  Promise.resolve(unauthorizedHandler()).finally(() => {
+    handlingUnauthorized = false;
+  });
+};
+
+/**
+ * Returns the server's message ONLY when `result.displayUi === true` and
+ * `result.message` is a non-empty string. For client-side network failures
+ * (`status === 0`), returns `NETWORK_ERROR_MESSAGE`. Otherwise returns
+ * `fallback`.
+ */
+export const getDisplayMessage = (result, fallback) => {
+  if (result?.status === 0) {
+    return NETWORK_ERROR_MESSAGE;
+  }
+  if (
+    result?.displayUi === true &&
+    typeof result.message === "string" &&
+    result.message.trim()
+  ) {
+    return result.message;
+  }
+  return fallback;
+};
+
 const buildUrl = (path) => {
   if (!path) return apiEndPoint;
   if (path.startsWith("http")) return path;
@@ -19,6 +64,13 @@ const parseResponse = async (response) => {
   }
 
   return body;
+};
+
+const parseRetryAfter = (response) => {
+  const header = response?.headers?.get?.("retry-after");
+  if (!header) return null;
+  const seconds = Number.parseInt(header, 10);
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds : null;
 };
 
 // FastAPI returns `detail` as either a string (HTTPException) or an array
@@ -52,6 +104,15 @@ const extractErrorMessage = (parsed, status) => {
 };
 
 const normalizeResponse = (response, parsed) => {
+  const isObject = Boolean(parsed && typeof parsed === "object");
+  const displayUi = Boolean(isObject && parsed.displayUi === true);
+  const code = isObject && typeof parsed.code === "string" ? parsed.code : null;
+  const oneYearPassed =
+    isObject && typeof parsed.oneYearPassed === "boolean"
+      ? parsed.oneYearPassed
+      : null;
+  const retryAfter = parseRetryAfter(response);
+
   if (!response.ok) {
     const message = extractErrorMessage(parsed, response.status);
 
@@ -59,110 +120,177 @@ const normalizeResponse = (response, parsed) => {
       success: false,
       status: response.status,
       message,
+      displayUi,
+      code,
+      oneYearPassed,
+      retryAfter,
       data: null,
       raw: parsed,
     };
   }
 
-  const data =
-    parsed && typeof parsed === "object" ? parsed : { value: parsed };
+  const data = isObject ? parsed : { value: parsed };
 
   return {
     success: true,
     status: response.status,
     message: data.message || "Success",
+    displayUi,
+    code,
+    oneYearPassed,
+    retryAfter,
     data: data.data ?? data,
     raw: data,
   };
 };
 
+const networkErrorResult = () => ({
+  success: false,
+  status: 0,
+  message: NETWORK_ERROR_MESSAGE,
+  displayUi: false,
+  code: null,
+  oneYearPassed: null,
+  retryAfter: null,
+  data: null,
+  raw: null,
+});
+
 // ---------- Fresh token helper ----------
-const getFreshToken = async () => {
+const getFreshToken = async (forceRefresh = false) => {
   try {
     const user = auth?.currentUser;
     if (!user) return null;
-    return await user.getIdToken();
+    return await user.getIdToken(forceRefresh);
   } catch {
     return null;
   }
 };
 
-// ---------- JSON request ----------
-const requestJson = async (method, path, body, extraHeaders = {}) => {
-  const url = buildUrl(path);
-  const token = await getFreshToken();
+// ---------- Fetch with AbortController timeout ----------
+const fetchWithTimeout = async (url, options, timeoutMs) => {
+  if (typeof AbortController === "undefined") {
+    return fetch(url, options);
+  }
 
-  const headers = {
-    "Content-Type": "application/json",
-    ...extraHeaders,
-  };
-
-  if (token) headers.authToken = `Bearer_${token}`;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const response = await fetch(url, {
-      method,
-      headers,
-      body: body != null ? JSON.stringify(body) : undefined,
-    });
-
-    const parsed = await parseResponse(response);
-    return normalizeResponse(response, parsed);
-  } catch (networkErr) {
-    return {
-      success: false,
-      status: 0,
-      message:
-        networkErr?.message === "Network request failed"
-          ? "Network error. Please check your internet connection."
-          : networkErr?.message || "Something went wrong. Please try again.",
-      data: null,
-      raw: null,
-    };
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timeoutId);
   }
 };
 
-// ---------- FormData request ----------
-const requestForm = async (method, path, formData, extraHeaders = {}) => {
+// ---------- Shared request executor with 401 refresh-retry ----------
+const executeRequest = async ({
+  method,
+  path,
+  body,
+  isForm = false,
+  extraHeaders = {},
+  timeoutMs,
+}) => {
   const url = buildUrl(path);
-  const token = await getFreshToken();
+  const token = await getFreshToken(false);
 
-  // Do NOT set Content-Type for FormData — the browser/RN sets it
-  // automatically with the correct multipart boundary.
-  const headers = { ...extraHeaders };
-  if (token) headers.authToken = `Bearer_${token}`;
+  const buildHeaders = (authTokenValue) => {
+    const headers = isForm
+      ? { ...extraHeaders }
+      : { "Content-Type": "application/json", ...extraHeaders };
+    if (authTokenValue) headers.authToken = `Bearer_${authTokenValue}`;
+    return headers;
+  };
+
+  const requestBody = isForm
+    ? body
+    : body != null
+      ? JSON.stringify(body)
+      : undefined;
 
   try {
-    const response = await fetch(url, {
-      method,
-      headers,
-      body: formData,
-    });
+    let response = await fetchWithTimeout(
+      url,
+      { method, headers: buildHeaders(token), body: requestBody },
+      timeoutMs,
+    );
+
+    // If an authenticated request got 401, retry once with a force-refreshed token
+    if (response.status === 401 && token && auth?.currentUser) {
+      const refreshedToken = await getFreshToken(true);
+      if (refreshedToken) {
+        response = await fetchWithTimeout(
+          url,
+          {
+            method,
+            headers: buildHeaders(refreshedToken),
+            body: requestBody,
+          },
+          timeoutMs,
+        );
+      }
+
+      if (response.status === 401 && auth?.currentUser) {
+        notifyUnauthorized();
+      }
+    }
 
     const parsed = await parseResponse(response);
     return normalizeResponse(response, parsed);
-  } catch (networkErr) {
-    return {
-      success: false,
-      status: 0,
-      message:
-        networkErr?.message === "Network request failed"
-          ? "Network error. Please check your internet connection."
-          : networkErr?.message || "Something went wrong. Please try again.",
-      data: null,
-      raw: null,
-    };
+  } catch {
+    return networkErrorResult();
   }
 };
 
 export const apiClient = {
-  get: (path, headers) => requestJson("GET", path, null, headers),
-  post: (path, body, headers) => requestJson("POST", path, body, headers),
-  put: (path, body, headers) => requestJson("PUT", path, body, headers),
-  patch: (path, body, headers) => requestJson("PATCH", path, body, headers),
-  delete: (path, headers) => requestJson("DELETE", path, null, headers),
+  get: (path, headers) =>
+    executeRequest({
+      method: "GET",
+      path,
+      extraHeaders: headers,
+      timeoutMs: JSON_TIMEOUT_MS,
+    }),
+  post: (path, body, headers) =>
+    executeRequest({
+      method: "POST",
+      path,
+      body,
+      extraHeaders: headers,
+      timeoutMs: JSON_TIMEOUT_MS,
+    }),
+  put: (path, body, headers) =>
+    executeRequest({
+      method: "PUT",
+      path,
+      body,
+      extraHeaders: headers,
+      timeoutMs: JSON_TIMEOUT_MS,
+    }),
+  patch: (path, body, headers) =>
+    executeRequest({
+      method: "PATCH",
+      path,
+      body,
+      extraHeaders: headers,
+      timeoutMs: JSON_TIMEOUT_MS,
+    }),
+  delete: (path, headers) =>
+    executeRequest({
+      method: "DELETE",
+      path,
+      extraHeaders: headers,
+      timeoutMs: JSON_TIMEOUT_MS,
+    }),
   postForm: (path, formData, headers) =>
-    requestForm("POST", path, formData, headers),
+    executeRequest({
+      method: "POST",
+      path,
+      body: formData,
+      isForm: true,
+      extraHeaders: headers,
+      timeoutMs: FORM_TIMEOUT_MS,
+    }),
 };
 
 export default apiClient;

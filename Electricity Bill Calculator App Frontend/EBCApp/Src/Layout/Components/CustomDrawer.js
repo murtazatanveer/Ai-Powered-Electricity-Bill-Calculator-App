@@ -91,7 +91,8 @@ const CustomDrawer = ({
   const handleNavigate = (routeName) => {
     handleClose(() => {
       if (routeName === activeRoute) return;
-      navigation?.navigate(routeName);
+      if (navigation?.replace) navigation.replace(routeName);
+      else navigation?.navigate?.(routeName);
     });
   };
 

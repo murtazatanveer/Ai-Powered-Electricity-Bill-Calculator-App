@@ -8,8 +8,8 @@ import {
   Platform,
   Animated,
   StatusBar,
-  SafeAreaView,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 
 import { COLORS, SPACING, TYPOGRAPHY, BORDER_RADIUS } from "../Theme/colors";
@@ -28,7 +28,7 @@ import SlabBreakdownCard from "../Common/Components/SlabBreakdownCard";
 import BillBreakdownCard from "../Common/Components/BillBreakdownCard";
 
 import { describeStatusChange } from "./Utils/statusChange";
-import apiClient from "../Config/apiClient";
+import apiClient, { getDisplayMessage } from "../Config/apiClient";
 import { API_ENDPOINTS } from "../Config/ApiEndpoint";
 
 const BillCalculationScreen = ({ navigation }) => {
@@ -118,10 +118,16 @@ const BillCalculationScreen = ({ navigation }) => {
         next.units = "Units must be a whole number";
     }
 
-    if (fpa.trim() && Number.isNaN(Number(fpa)))
-      next.fpa = "Enter a valid number";
-    if (qta.trim() && Number.isNaN(Number(qta)))
-      next.qta = "Enter a valid number";
+    if (fpa.trim()) {
+      const f = Number(fpa);
+      if (Number.isNaN(f)) next.fpa = "Enter a valid number";
+      else if (f < 0) next.fpa = "FPA cannot be negative";
+    }
+    if (qta.trim()) {
+      const q = Number(qta);
+      if (Number.isNaN(q)) next.qta = "Enter a valid number";
+      else if (q < 0) next.qta = "QTA cannot be negative";
+    }
 
     return next;
   };
@@ -138,14 +144,20 @@ const BillCalculationScreen = ({ navigation }) => {
     clearBanner();
   };
 
+  const sanitizeNonNegativeDecimal = (v) => {
+    const cleaned = v.replace(/[^0-9.]/g, "");
+    const [intPart, ...rest] = cleaned.split(".");
+    return rest.length > 0 ? `${intPart}.${rest.join("")}` : intPart;
+  };
+
   const handleFpaChange = (v) => {
-    setFpa(v.replace(/[^0-9.]/g, ""));
+    setFpa(sanitizeNonNegativeDecimal(v));
     clearField("fpa");
     clearBanner();
   };
 
   const handleQtaChange = (v) => {
-    setQta(v.replace(/[^0-9.]/g, ""));
+    setQta(sanitizeNonNegativeDecimal(v));
     clearField("qta");
     clearBanner();
   };
@@ -181,28 +193,26 @@ const BillCalculationScreen = ({ navigation }) => {
       // ---------- Error → ErrorPopup ----------
       if (!result.success) {
         let title = "Request Failed";
-        let message = result.message;
+        let fallback = "Something went wrong. Please try again.";
 
         if (result.status === 401) {
           title = "Session Expired";
-          message = "Your session has expired. Please sign in again.";
+          fallback = "Your session has expired. Please sign in again.";
         } else if (result.status === 409) {
           title = "Setup Incomplete";
-          message =
-            message ||
+          fallback =
             "Please complete your bill details before calculating a bill.";
         } else if (result.status === 422) {
           title = "Invalid Reading";
-          message = message || "The reading you entered is not valid.";
+          fallback = "The reading you entered is not valid.";
         } else if (result.status === 500) {
           title = "Server Error";
-          message = message || "Something went wrong on the server.";
+          fallback = "Something went wrong on the server.";
         } else if (result.status === 0) {
           title = "Network Error";
-          message = "Network error. Please check your internet connection.";
         }
 
-        showErrorPopup(title, message);
+        showErrorPopup(title, getDisplayMessage(result, fallback));
         return;
       }
 

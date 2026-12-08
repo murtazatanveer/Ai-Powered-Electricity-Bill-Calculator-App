@@ -9,8 +9,8 @@ import {
   Platform,
   Animated,
   StatusBar,
-  SafeAreaView,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 
 import {
@@ -27,13 +27,18 @@ import InfoBanner from "../Components/InfoBanner";
 import PrimaryButton from "../../Common/Components/PrimaryButton";
 import ScreenBackground from "../../Common/Components/ScreenBackground";
 
-import { signUpWithEmail } from "../../Config/authService";
+import {
+  signUpWithEmail,
+  sendVerificationEmail,
+  deleteAuthUser,
+  signOutUser,
+} from "../../Config/authService";
 import {
   getFriendlyFirebaseError,
   getFirebaseErrorField,
 } from "../../Config/firebaseErrors";
 
-import apiClient from "../../Config/apiClient";
+import apiClient, { getDisplayMessage } from "../../Config/apiClient";
 import { API_ENDPOINTS } from "../../Config/ApiEndpoint";
 
 const SignUpScreen = ({ navigation }) => {
@@ -55,6 +60,15 @@ const SignUpScreen = ({ navigation }) => {
 
   // ---------- Banner state ----------
   const [banner, setBanner] = useState({ type: null, message: "" });
+  const redirectTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
 
   // ---------- Animation refs ----------
   const headerTranslateY = useRef(new Animated.Value(-30)).current;
@@ -254,43 +268,56 @@ const SignUpScreen = ({ navigation }) => {
     }
 
     // ---- 4) Call FastAPI to save user record ----
-    const apiResult = await apiClient.post(
-      API_ENDPOINTS.USER.ADD_CREDENTIALS,
-      { fullName: fullName.trim() },
-      firebaseResult.token,
-    );
+    const apiResult = await apiClient.post(API_ENDPOINTS.USER.ADD_CREDENTIALS, {
+      fullName: fullName.trim(),
+    });
 
-    setIsLoading(false);
-
-    // ---- 4a) API error ----
+    // ---- 4a) API error — roll back orphaned Firebase user & sign out ----
     if (!apiResult.success) {
-      let userMessage = apiResult.message;
+      if (apiResult.status !== 409) {
+        await deleteAuthUser(firebaseResult.user);
+      }
+      await signOutUser();
+      setIsLoading(false);
+
+      let fallback = "Could not save your account. Please try again.";
 
       if (apiResult.status === 409) {
-        userMessage =
+        fallback =
           "An account with this email already exists in our records. Please sign in instead.";
       } else if (apiResult.status === 401) {
-        userMessage =
+        fallback =
           "Authentication failed while saving your account. Please try signing up again.";
       }
 
-      setBanner({ type: "error", message: userMessage });
+      setBanner({
+        type: "error",
+        message: getDisplayMessage(apiResult, fallback),
+      });
       return;
     }
 
-    // ---- 4b) API success ----
+    // ---- 4b) API success — send verification email & sign out unverified session ----
+    await sendVerificationEmail(firebaseResult.user);
+    await signOutUser();
+    setIsLoading(false);
+
     setBanner({
       type: "success",
       message:
         "Account created! A verification email has been sent. Please check your inbox.",
     });
 
-    setTimeout(() => {
+    redirectTimerRef.current = setTimeout(() => {
       navigation?.navigate("LoginScreen");
     }, 3500);
   };
 
   const handleLoginRedirect = () => {
+    if (redirectTimerRef.current) {
+      clearTimeout(redirectTimerRef.current);
+      redirectTimerRef.current = null;
+    }
     navigation?.navigate("LoginScreen");
   };
 

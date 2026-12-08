@@ -1,12 +1,22 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View, StyleSheet } from "react-native";
+import { onAuthStateChanged } from "firebase/auth";
 import { COLORS } from "../../Theme/colors";
 import CustomDrawer from "./CustomDrawer";
 
+import { auth } from "../../Config/FirebaseConfig";
 import { signOutUser } from "../../Config/authService";
 
 const ScreenShell = ({ ScreenComponent, route, navigation }) => {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [user, setUser] = useState(() => auth.currentUser);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+    });
+    return unsubscribe;
+  }, []);
 
   const openDrawer = () => setDrawerOpen(true);
   const closeDrawer = () => setDrawerOpen(false);
@@ -19,7 +29,11 @@ const ScreenShell = ({ ScreenComponent, route, navigation }) => {
     } catch {
       // Non-fatal — we still transition to Login
     }
-    navigation?.replace("LoginScreen");
+    if (navigation?.reset) {
+      navigation.reset({ index: 0, routes: [{ name: "LoginScreen" }] });
+    } else {
+      navigation?.replace?.("LoginScreen");
+    }
   };
 
   return (
@@ -36,6 +50,7 @@ const ScreenShell = ({ ScreenComponent, route, navigation }) => {
         onLogout={handleLogout}
         navigation={navigation}
         activeRoute={route?.name}
+        user={user}
       />
     </View>
   );

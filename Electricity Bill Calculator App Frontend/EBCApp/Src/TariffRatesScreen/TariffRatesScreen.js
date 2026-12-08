@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
   StyleSheet,
   ScrollView,
   Animated,
   StatusBar,
-  SafeAreaView,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { COLORS, SPACING } from "../Theme/colors";
 
@@ -19,7 +19,7 @@ import CategoryCard from "./Components/CategoryCard";
 import TariffRatesSkeleton from "./Components/TariffRatesSkeleton";
 
 import { getCategoryColors } from "./Utils/tariffColors";
-import apiClient from "../Config/apiClient";
+import apiClient, { getDisplayMessage } from "../Config/apiClient";
 import { API_ENDPOINTS } from "../Config/ApiEndpoint";
 
 const TariffRatesScreen = ({ navigation, openDrawer }) => {
@@ -33,45 +33,51 @@ const TariffRatesScreen = ({ navigation, openDrawer }) => {
   const headerTranslateY = useRef(new Animated.Value(-30)).current;
   const contentOpacity = useRef(new Animated.Value(0)).current;
 
+  // ---------- Fetch helper ----------
+  const fetchTariff = useCallback(async (activeRef = { current: true }) => {
+    setIsLoading(true);
+    setLoadError("");
+
+    try {
+      const result = await apiClient.get(API_ENDPOINTS.TARIFF.GET_RATES);
+
+      if (!activeRef.current) return;
+
+      // ---- Auth errors during logout are expected — ignore silently ----
+      if (result.status === 401 || result.status === 422) {
+        return;
+      }
+
+      if (result.success && result.status === 200 && result.data) {
+        setTariff(result.data);
+      } else {
+        setLoadError(
+          getDisplayMessage(
+            result,
+            "Could not load tariff rates. Please try again.",
+          ),
+        );
+      }
+    } catch {
+      if (!activeRef.current) return;
+      setLoadError("Could not load tariff rates. Please try again.");
+    } finally {
+      if (activeRef.current) setIsLoading(false);
+    }
+  }, []);
+
   // ---------- Fetch on mount ----------
   useEffect(() => {
-    let isMounted = true;
-
-    const fetchTariff = async () => {
-      setIsLoading(true);
-      setLoadError("");
-
-      try {
-        const result = await apiClient.get(API_ENDPOINTS.TARIFF.GET_RATES);
-
-        if (!isMounted) return;
-
-        // ---- Auth errors during logout are expected — ignore silently ----
-        if (result.status === 401 || result.status === 422) {
-          return;
-        }
-
-        if (result.success && result.status === 200 && result.data) {
-          setTariff(result.data);
-        } else {
-          setLoadError(
-            result.message || "Could not load tariff rates. Please try again.",
-          );
-        }
-      } catch {
-        if (!isMounted) return;
-        setLoadError("Could not load tariff rates. Please try again.");
-      } finally {
-        if (isMounted) setIsLoading(false);
-      }
-    };
-
-    fetchTariff();
-
+    const activeRef = { current: true };
+    fetchTariff(activeRef);
     return () => {
-      isMounted = false;
+      activeRef.current = false;
     };
-  }, []);
+  }, [fetchTariff]);
+
+  const handleRetry = useCallback(() => {
+    fetchTariff({ current: true });
+  }, [fetchTariff]);
 
   // ---------- Entry animation after data lands ----------
   useEffect(() => {
@@ -131,6 +137,8 @@ const TariffRatesScreen = ({ navigation, openDrawer }) => {
             icon="pricetags-outline"
             title="No tariff data"
             message={loadError || "We couldn't load the tariff rates."}
+            actionLabel="Retry"
+            onAction={handleRetry}
           />
         </View>
       </SafeAreaView>

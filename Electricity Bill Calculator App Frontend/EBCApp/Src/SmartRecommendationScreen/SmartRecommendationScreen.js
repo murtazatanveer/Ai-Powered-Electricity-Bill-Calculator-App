@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -6,8 +6,9 @@ import {
   ScrollView,
   Animated,
   StatusBar,
-  SafeAreaView,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useFocusEffect } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 
 import {
@@ -32,13 +33,14 @@ import StatTile from "./Components/StatTile";
 import StatusRiskBanner from "./Components/StatusRiskBanner";
 import BillImpactCard from "./Components/BillImpactCard";
 
-import apiClient from "../Config/apiClient";
+import apiClient, { getDisplayMessage } from "../Config/apiClient";
 import { API_ENDPOINTS } from "../Config/ApiEndpoint";
 
 const SmartRecommendationScreen = ({ navigation, openDrawer }) => {
   const [recommendation, setRecommendation] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const hasLoadedOnceRef = useRef(false);
 
   const [errorPopup, setErrorPopup] = useState({
     visible: false,
@@ -61,18 +63,18 @@ const SmartRecommendationScreen = ({ navigation, openDrawer }) => {
   const heroTranslateY = useRef(new Animated.Value(20)).current;
   const restOpacity = useRef(new Animated.Value(0)).current;
 
-  // ---------- Fetch on mount ----------
-  useEffect(() => {
-    let isMounted = true;
-
-    const fetchRecommendation = async () => {
-      setIsLoading(true);
+  // ---------- Fetch helper ----------
+  const fetchRecommendation = useCallback(
+    async (activeRef = { current: true }) => {
+      if (!hasLoadedOnceRef.current) {
+        setIsLoading(true);
+      }
       setLoadError("");
 
       try {
         const result = await apiClient.get(API_ENDPOINTS.RECOMMENDATION.GET);
 
-        if (!isMounted) return;
+        if (!activeRef.current) return;
 
         // ---- Auth errors during logout are expected — ignore silently ----
         if (result.status === 401 || result.status === 422) {
@@ -81,34 +83,52 @@ const SmartRecommendationScreen = ({ navigation, openDrawer }) => {
 
         if (result.success && result.status === 200 && result.data) {
           setRecommendation(result.data);
+          hasLoadedOnceRef.current = true;
         } else if (result.status === 404) {
+          setRecommendation(null);
           setLoadError(
-            result.message || "No intermediate reading found for this cycle.",
+            getDisplayMessage(
+              result,
+              "No intermediate reading found for this cycle.",
+            ),
           );
         } else {
           showErrorPopup(
             "Request Failed",
-            result.message ||
+            getDisplayMessage(
+              result,
               "Could not generate recommendations. Please try again.",
+            ),
           );
         }
       } catch {
-        if (!isMounted) return;
+        if (!activeRef.current) return;
         showErrorPopup(
           "Unexpected Error",
           "Something went wrong. Please try again.",
         );
       } finally {
-        if (isMounted) setIsLoading(false);
+        if (activeRef.current) setIsLoading(false);
       }
-    };
+    },
+    [],
+  );
 
-    fetchRecommendation();
+  // ---------- Refresh on screen focus ----------
+  useFocusEffect(
+    useCallback(() => {
+      const activeRef = { current: true };
+      fetchRecommendation(activeRef);
+      return () => {
+        activeRef.current = false;
+      };
+    }, [fetchRecommendation]),
+  );
 
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+  const handleRetry = useCallback(() => {
+    hasLoadedOnceRef.current = false;
+    fetchRecommendation({ current: true });
+  }, [fetchRecommendation]);
 
   // ---------- Entry animation after data lands ----------
   useEffect(() => {
@@ -154,11 +174,6 @@ const SmartRecommendationScreen = ({ navigation, openDrawer }) => {
     restOpacity,
   ]);
 
-  const handleBack = () => {
-    if (navigation?.goBack) navigation.goBack();
-    else navigation?.navigate?.("DashboardScreen");
-  };
-
   // ---------- Loading ----------
   if (isLoading) {
     return (
@@ -195,6 +210,8 @@ const SmartRecommendationScreen = ({ navigation, openDrawer }) => {
               loadError ||
               "Add a reading mid-cycle to unlock personalized recommendations."
             }
+            actionLabel="Retry"
+            onAction={handleRetry}
           />
         </View>
         <ErrorPopup

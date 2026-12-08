@@ -31,7 +31,7 @@ const BillImagePicker = ({ image, onChange, onRemove, error }) => {
       }
 
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        mediaTypes: ["images"],
         allowsEditing: true,
         quality: 0.85,
         exif: false,

@@ -7,18 +7,26 @@
     "icon": "./assets/splash-icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.ebcapp.app"
     },
     "android": {
+      "package": "com.ebcapp.app",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/Logo.png",
-        "backgroundImage": "./assets/Logo.png",
-        "monochromeImage": "./assets/Logo.png"
+        "foregroundImage": "./assets/splash-icon.png",
+        "backgroundImage": "./assets/splash-icon.png",
+        "monochromeImage": "./assets/splash-icon.png"
       }
     },
     "web": {
       "favicon": "./assets/splash-icon.png"
-    }
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-image-picker",
+      "expo-status-bar",
+      "expo-font"
+    ]
   }
 }

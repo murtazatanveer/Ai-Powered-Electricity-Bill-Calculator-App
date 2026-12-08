@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -6,8 +6,9 @@ import {
   ScrollView,
   Animated,
   StatusBar,
-  SafeAreaView,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useFocusEffect } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 
 import {
@@ -29,7 +30,7 @@ import UnitsBarChart from "./Components/UnitsBarChart";
 
 import { formatCurrency } from "../ReadingsScreen/Utils/formatMonthYear";
 import useCountUp from "../Common/Hooks/useCountUp";
-import apiClient from "../Config/apiClient";
+import apiClient, { getDisplayMessage } from "../Config/apiClient";
 import { API_ENDPOINTS } from "../Config/ApiEndpoint";
 
 // ============================================================
@@ -62,56 +63,85 @@ const DashboardScreen = ({ navigation, route, openDrawer }) => {
   const [billData, setBillData] = useState(passedBillData);
   const [isLoading, setIsLoading] = useState(!passedBillData);
   const [loadError, setLoadError] = useState("");
+  const skipInitialFetchRef = useRef(Boolean(passedBillData));
+  const hasLoadedRef = useRef(Boolean(passedBillData));
 
   // Selected billing-history month
   const [selectedMonthIndex, setSelectedMonthIndex] = useState(0);
 
-  // ---------- Fetch on mount if no data was passed ----------
-  useEffect(() => {
-    if (passedBillData) return;
-
-    let isMounted = true;
-
-    const fetchBillData = async () => {
+  // ---------- Fetch helper ----------
+  const fetchBillData = useCallback(async ({ showLoader = false } = {}) => {
+    if (showLoader) {
       setIsLoading(true);
-      setLoadError("");
+    }
+    setLoadError("");
 
-      try {
-        const result = await apiClient.get(API_ENDPOINTS.BILL.GET_BILL_DATA);
+    try {
+      const result = await apiClient.get(API_ENDPOINTS.BILL.GET_BILL_DATA);
 
-        if (!isMounted) return;
-
-        // ---- Auth errors during logout are expected — ignore silently ----
-        if (result.status === 401 || result.status === 422) {
-          return;
-        }
-
-        if (result.success && result.status === 200 && result.data) {
-          setBillData(result.data);
-        } else {
-          setLoadError(
-            result.message ||
-              "Could not load your bill data. Please try again.",
-          );
-        }
-      } catch {
-        if (!isMounted) return;
-        setLoadError("Could not load your bill data. Please try again.");
-      } finally {
-        if (isMounted) setIsLoading(false);
+      // ---- Auth errors during logout are expected — ignore silently ----
+      if (result.status === 401 || result.status === 422) {
+        return { aborted: true };
       }
-    };
 
-    fetchBillData();
+      if (result.success && result.status === 200 && result.data) {
+        return { data: result.data };
+      }
 
-    return () => {
-      isMounted = false;
-    };
-  }, [passedBillData]);
+      return {
+        error: getDisplayMessage(
+          result,
+          "Could not load your bill data. Please try again.",
+        ),
+      };
+    } catch {
+      return {
+        error: "Could not load your bill data. Please try again.",
+      };
+    }
+  }, []);
+
+  // ---------- Refresh on screen focus ----------
+  useFocusEffect(
+    useCallback(() => {
+      if (skipInitialFetchRef.current) {
+        skipInitialFetchRef.current = false;
+        return undefined;
+      }
+
+      let isActive = true;
+
+      const load = async () => {
+        const showLoader = !hasLoadedRef.current;
+        const outcome = await fetchBillData({ showLoader });
+        if (!isActive) return;
+
+        if (!outcome.aborted) {
+          if (outcome.data) {
+            setBillData(outcome.data);
+            hasLoadedRef.current = true;
+          } else if (outcome.error && !hasLoadedRef.current) {
+            setLoadError(outcome.error);
+          }
+        }
+        setIsLoading(false);
+      };
+
+      load();
+
+      return () => {
+        isActive = false;
+      };
+    }, [fetchBillData]),
+  );
 
   // ---------- Derived ----------
   const billingHistory = billData?.billingHistory || [];
-  const selectedEntry = billingHistory[selectedMonthIndex] || null;
+  const safeSelectedIndex =
+    billingHistory.length > 0
+      ? Math.min(selectedMonthIndex, billingHistory.length - 1)
+      : 0;
+  const selectedEntry = billingHistory[safeSelectedIndex] || null;
 
   const hasRenderableData = Boolean(billData && billingHistory.length > 0);
 
@@ -179,35 +209,19 @@ const DashboardScreen = ({ navigation, route, openDrawer }) => {
     navigation?.navigate("SmartRecommendationScreen");
   };
 
-  const handleRetry = () => {
+  const handleRetry = async () => {
     setBillData(null);
-    setIsLoading(true);
-    setLoadError("");
-
-    setTimeout(async () => {
-      try {
-        const result = await apiClient.get(API_ENDPOINTS.BILL.GET_BILL_DATA);
-
-        // ---- Auth errors — ignore silently ----
-        if (result.status === 401 || result.status === 422) {
-          setIsLoading(false);
-          return;
-        }
-
-        if (result.success && result.status === 200 && result.data) {
-          setBillData(result.data);
-        } else {
-          setLoadError(
-            result.message ||
-              "Could not load your bill data. Please try again.",
-          );
-        }
-      } catch {
-        setLoadError("Could not load your bill data. Please try again.");
-      } finally {
-        setIsLoading(false);
+    hasLoadedRef.current = false;
+    const outcome = await fetchBillData({ showLoader: true });
+    if (!outcome.aborted) {
+      if (outcome.data) {
+        setBillData(outcome.data);
+        hasLoadedRef.current = true;
+      } else if (outcome.error) {
+        setLoadError(outcome.error);
       }
-    }, 0);
+    }
+    setIsLoading(false);
   };
 
   // ============================================================
@@ -312,7 +326,7 @@ const DashboardScreen = ({ navigation, route, openDrawer }) => {
 
             <UnitsBarChart
               data={billingHistory}
-              selectedIndex={selectedMonthIndex}
+              selectedIndex={safeSelectedIndex}
               onSelect={setSelectedMonthIndex}
             />
           </View>
@@ -328,9 +342,9 @@ const DashboardScreen = ({ navigation, route, openDrawer }) => {
             style={styles.actionButton}
           />
           <PrimaryButton
-            title="Bill Prediction"
+            title="Smart Recommendations"
             onPress={handlePrediction}
-            iconName="trending-up-outline"
+            iconName="bulb-outline"
             variant="outline"
             style={styles.actionButton}
           />

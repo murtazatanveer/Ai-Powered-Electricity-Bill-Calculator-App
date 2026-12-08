@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   View,
   Text,
   TouchableOpacity,
   StyleSheet,
   ScrollView,
+  SectionList,
   Animated,
   StatusBar,
-  SafeAreaView,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { useFocusEffect } from "@react-navigation/native";
 import { Ionicons } from "@expo/vector-icons";
 
 import {
@@ -41,7 +43,7 @@ import {
 } from "./Utils/formatMonthYear";
 import useCountUp from "../Common/Hooks/useCountUp";
 
-import apiClient from "../Config/apiClient";
+import apiClient, { getDisplayMessage } from "../Config/apiClient";
 import { API_ENDPOINTS } from "../Config/ApiEndpoint";
 
 const ReadingsScreen = ({ navigation, openDrawer }) => {
@@ -49,6 +51,7 @@ const ReadingsScreen = ({ navigation, openDrawer }) => {
   const [readings, setReadings] = useState([]);
   const [isLoadingReadings, setIsLoadingReadings] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const hasLoadedOnceRef = useRef(false);
 
   // ---------- Filter state ----------
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -99,49 +102,64 @@ const ReadingsScreen = ({ navigation, openDrawer }) => {
     ]).start();
   }, [headerTranslateY, headerOpacity, badgeOpacity, listOpacity]);
 
-  // ---------- Fetch readings on mount ----------
-  useEffect(() => {
-    let isMounted = true;
-
-    const fetchReadings = async () => {
+  // ---------- Fetch readings helper ----------
+  const fetchReadings = useCallback(async (isActiveRef = { current: true }) => {
+    if (!hasLoadedOnceRef.current) {
       setIsLoadingReadings(true);
-      setLoadError("");
+    }
+    setLoadError("");
 
-      try {
-        const result = await apiClient.get(API_ENDPOINTS.READINGS.GET_ALL);
+    try {
+      const result = await apiClient.get(API_ENDPOINTS.READINGS.GET_ALL);
 
-        if (!isMounted) return;
+      if (!isActiveRef.current) return;
 
-        // ---- Auth errors during logout are expected — ignore silently ----
-        if (result.status === 401 || result.status === 422) {
-          return;
-        }
+      // ---- Auth errors during logout are expected — ignore silently ----
+      if (result.status === 401 || result.status === 422) {
+        return;
+      }
 
-        if (result.success && Array.isArray(result.data)) {
-          setReadings(result.data);
-        } else if (result.success && !result.data) {
-          setReadings([]);
-        } else {
-          setLoadError(
-            result.message || "Could not load your readings. Please try again.",
-          );
-          setReadings([]);
-        }
-      } catch {
-        if (!isMounted) return;
+      if (result.success && Array.isArray(result.data)) {
+        setReadings(result.data);
+        hasLoadedOnceRef.current = true;
+      } else if (result.success && !result.data) {
+        setReadings([]);
+        hasLoadedOnceRef.current = true;
+      } else if (!hasLoadedOnceRef.current) {
+        setLoadError(
+          getDisplayMessage(
+            result,
+            "Could not load your readings. Please try again.",
+          ),
+        );
+        setReadings([]);
+      }
+    } catch {
+      if (!isActiveRef.current) return;
+      if (!hasLoadedOnceRef.current) {
         setLoadError("Could not load your readings. Please try again.");
         setReadings([]);
-      } finally {
-        if (isMounted) setIsLoadingReadings(false);
       }
-    };
-
-    fetchReadings();
-
-    return () => {
-      isMounted = false;
-    };
+    } finally {
+      if (isActiveRef.current) setIsLoadingReadings(false);
+    }
   }, []);
+
+  // ---------- Fetch readings whenever screen gains focus ----------
+  useFocusEffect(
+    useCallback(() => {
+      const activeRef = { current: true };
+      fetchReadings(activeRef);
+      return () => {
+        activeRef.current = false;
+      };
+    }, [fetchReadings]),
+  );
+
+  const handleRetry = useCallback(() => {
+    hasLoadedOnceRef.current = false;
+    fetchReadings({ current: true });
+  }, [fetchReadings]);
 
   // ---------- Filter sheet ----------
   const handleOpenFilter = () => {
@@ -220,20 +238,23 @@ const ReadingsScreen = ({ navigation, openDrawer }) => {
   // Animated count for the badge
   const animatedThisMonthUnits = useCountUp(thisMonthUnits, 2400);
 
-  const handleReadingPress = (reading) => {
-    navigation?.navigate("SingleReadingScreen", {
-      readingDocId: reading.docId,
-    });
-  };
+  const handleReadingPress = useCallback(
+    (reading) => {
+      navigation?.navigate("SingleReadingScreen", {
+        readingDocId: reading.docId,
+      });
+    },
+    [navigation],
+  );
 
   const handleAddReading = () => {
     navigation?.navigate("BillCalculationScreen");
   };
 
   // ---------- Delete flow ----------
-  const handleDeletePress = (reading) => {
+  const handleDeletePress = useCallback((reading) => {
     setPendingDelete(reading);
-  };
+  }, []);
 
   const handleCancelDelete = () => {
     if (isDeleting) return;
@@ -253,7 +274,7 @@ const ReadingsScreen = ({ navigation, openDrawer }) => {
       if (!result.success) {
         setBanner({
           type: "error",
-          message: result.message || "Could not delete the reading.",
+          message: getDisplayMessage(result, "Could not delete the reading."),
         });
         setIsDeleting(false);
         setPendingDelete(null);
@@ -383,35 +404,48 @@ const ReadingsScreen = ({ navigation, openDrawer }) => {
               message={
                 isFilterActive
                   ? "Try changing or clearing the filters."
-                  : "Your meter readings will appear here once you add one."
+                  : loadError ||
+                    "Your meter readings will appear here once you add one."
               }
+              actionLabel={!isFilterActive && loadError ? "Retry" : ""}
+              onAction={!isFilterActive && loadError ? handleRetry : null}
             />
           ) : (
-            <ScrollView
+            <SectionList
+              sections={sections}
+              keyExtractor={(item, index) =>
+                item.docId || `${item.createdAt}-${index}`
+              }
+              stickySectionHeadersEnabled={false}
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.listContent}
-            >
-              {sections.map((section) => (
-                <View key={section.title} style={styles.sectionCard}>
+              renderSectionHeader={({ section }) => (
+                <View style={styles.sectionHeaderWrap}>
                   <MonthSectionHeader
                     label={section.title}
                     count={section.count}
                   />
-
-                  <View style={styles.sectionBody}>
-                    {section.data.map((reading, index) => (
-                      <ReadingCard
-                        key={reading.docId || `${reading.createdAt}-${index}`}
-                        reading={reading}
-                        onPress={handleReadingPress}
-                        onDelete={handleDeletePress}
-                        isLast={index === section.data.length - 1}
-                      />
-                    ))}
-                  </View>
                 </View>
-              ))}
-            </ScrollView>
+              )}
+              renderItem={({ item, index, section }) => {
+                const isLast = index === section.data.length - 1;
+                return (
+                  <View
+                    style={[
+                      styles.sectionItemWrap,
+                      isLast && styles.sectionItemLast,
+                    ]}
+                  >
+                    <ReadingCard
+                      reading={item}
+                      onPress={handleReadingPress}
+                      onDelete={handleDeletePress}
+                      isLast={isLast}
+                    />
+                  </View>
+                );
+              }}
+            />
           )}
         </Animated.View>
       </View>
@@ -666,19 +700,33 @@ const styles = StyleSheet.create({
     paddingBottom: SPACING.xxxl,
   },
 
-  // ---------- Section card ----------
-  sectionCard: {
+  // ---------- Section card (virtualized SectionList slices) ----------
+  sectionHeaderWrap: {
     backgroundColor: COLORS.cardBackground,
-    borderRadius: BORDER_RADIUS.xl,
-    padding: SPACING.md,
-    marginBottom: SPACING.md,
-    borderWidth: 1,
+    borderTopLeftRadius: BORDER_RADIUS.xl,
+    borderTopRightRadius: BORDER_RADIUS.xl,
+    paddingTop: SPACING.md,
+    paddingHorizontal: SPACING.md,
+    paddingBottom: SPACING.xs,
+    borderTopWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
     borderColor: COLORS.border,
-    ...SHADOWS.medium,
   },
-  sectionBody: {
-    gap: SPACING.xs,
-    marginTop: SPACING.xs,
+  sectionItemWrap: {
+    backgroundColor: COLORS.cardBackground,
+    paddingHorizontal: SPACING.md,
+    paddingBottom: SPACING.xs,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: COLORS.border,
+  },
+  sectionItemLast: {
+    borderBottomLeftRadius: BORDER_RADIUS.xl,
+    borderBottomRightRadius: BORDER_RADIUS.xl,
+    borderBottomWidth: 1,
+    paddingBottom: SPACING.md,
+    marginBottom: SPACING.md,
   },
 
   // ---------- Delete dialog details ----------

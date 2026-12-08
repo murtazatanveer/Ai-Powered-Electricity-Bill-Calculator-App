@@ -9,8 +9,8 @@ import {
   Platform,
   Animated,
   StatusBar,
-  SafeAreaView,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
   COLORS,
@@ -158,22 +158,15 @@ const LoginScreen = ({ navigation }) => {
         return;
       }
 
-      // ---- Log the Firebase ID token ----
-      try {
-        const token = await result.user.getIdToken();
-        console.log("=== Firebase Login Success ===");
-        console.log("UID:", result.user.uid);
-        console.log("Email:", result.user.email);
-        console.log("ID Token:", token);
-        console.log("==============================");
-      } catch (tokenErr) {
-        console.warn("Could not retrieve token:", tokenErr?.message);
-      }
-
-      // Success → go to BillDataScreen (it checks for bill data and
+      // Success → reset stack to BillDataScreen (it checks for bill data and
       // redirects to Dashboard if the user is already set up)
-      if (navigation?.replace) navigation.replace("BillDataScreen");
-      else navigation?.navigate?.("BillDataScreen");
+      if (navigation?.reset) {
+        navigation.reset({ index: 0, routes: [{ name: "BillDataScreen" }] });
+      } else if (navigation?.replace) {
+        navigation.replace("BillDataScreen");
+      } else {
+        navigation?.navigate?.("BillDataScreen");
+      }
     } catch (err) {
       setBanner({
         type: "error",

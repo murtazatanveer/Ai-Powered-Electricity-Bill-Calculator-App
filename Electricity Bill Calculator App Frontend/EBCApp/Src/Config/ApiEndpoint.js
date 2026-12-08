@@ -1,5 +1,15 @@
-// Base URL of the FastAPI backend
-export const apiEndPoint = "http://127.0.0.1:8000";
+// Base URL of the FastAPI backend (configured via .env EXPO_PUBLIC_BACKEND_API_URL).
+// In production builds, require an explicit https:// URL rather than cleartext localhost.
+const configuredUrl = process.env.EXPO_PUBLIC_BACKEND_API_URL?.trim();
+const isDev = typeof __DEV__ !== "undefined" ? __DEV__ : true;
+
+if (!isDev && (!configuredUrl || !configuredUrl.startsWith("https://"))) {
+  throw new Error(
+    "EXPO_PUBLIC_BACKEND_API_URL must be set to an https:// URL in production builds.",
+  );
+}
+
+export const apiEndPoint = configuredUrl || "http://127.0.0.1:8000";
 
 // API endpoint paths
 export const API_ENDPOINTS = {

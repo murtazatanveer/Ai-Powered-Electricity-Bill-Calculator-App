@@ -5,8 +5,8 @@ import {
   ScrollView,
   Animated,
   StatusBar,
-  SafeAreaView,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 import { COLORS, SPACING, BORDER_RADIUS, SHADOWS } from "../Theme/colors";
 
@@ -15,6 +15,7 @@ import InfoBanner from "../Auth/Components/InfoBanner";
 import PrimaryButton from "../Common/Components/PrimaryButton";
 import ScreenBackground from "../Common/Components/ScreenBackground";
 import ErrorPopup from "../Common/Components/ErrorPopup";
+import EmptyState from "../Common/Components/EmptyState";
 
 import DiscoSelector from "./Components/DiscoSelector";
 import StatusSelector from "./Components/StatusSelector";
@@ -22,7 +23,7 @@ import PhaseSelector from "./Components/PhaseSelector";
 import BillImagePicker from "./Components/BillImagePicker";
 import DashboardSkeleton from "../Common/Components/DashboardSkeleton";
 
-import apiClient from "../Config/apiClient";
+import apiClient, { getDisplayMessage } from "../Config/apiClient";
 import { API_ENDPOINTS } from "../Config/ApiEndpoint";
 import { validateBillImage, imageToFormPart } from "./Utils/validateBillImage";
 
@@ -45,6 +46,16 @@ const BillDataScreen = ({ navigation }) => {
 
   // ---------- Mount-time existence check ----------
   const [isCheckingExistence, setIsCheckingExistence] = useState(true);
+  const [cycleExpiredMessage, setCycleExpiredMessage] = useState("");
+  const redirectTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (redirectTimerRef.current) {
+        clearTimeout(redirectTimerRef.current);
+      }
+    };
+  }, []);
 
   // ---------- Error popup (backend errors only) ----------
   const [errorPopup, setErrorPopup] = useState({
@@ -113,6 +124,18 @@ const BillDataScreen = ({ navigation }) => {
           return;
         }
 
+        // ---- Billing cycle expired: do not show initial onboarding form ----
+        if (result.status === 403 && result.code === "BILLING_CYCLE_EXPIRED") {
+          setCycleExpiredMessage(
+            getDisplayMessage(
+              result,
+              "Your billing cycle has expired. Please update your billing cycle data to continue.",
+            ),
+          );
+          setIsCheckingExistence(false);
+          return;
+        }
+
         const hasBillData = result.success && result.status === 200;
 
         if (hasBillData) {
@@ -139,7 +162,27 @@ const BillDataScreen = ({ navigation }) => {
 
     checkBillDataExistence();
 
-    return () => {
+    // ---------- Render: billing cycle expired notice ----------
+  if (cycleExpiredMessage) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <StatusBar
+          barStyle="dark-content"
+          backgroundColor={COLORS.background}
+        />
+        <ScreenBackground />
+        <View style={styles.cycleExpiredWrap}>
+          <EmptyState
+            icon="calendar-outline"
+            title="Billing Cycle Expired"
+            message={cycleExpiredMessage}
+          />
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  return () => {
       isMounted = false;
     };
   }, [navigation]);
@@ -236,20 +279,18 @@ const BillDataScreen = ({ navigation }) => {
 
       // 6a) Backend error — show popup
       if (!result.success) {
-        let message = result.message;
+        let fallback = "Something went wrong. Please try again.";
 
         if (result.status === 401) {
-          message = "Your session has expired. Please sign in again.";
+          fallback = "Your session has expired. Please sign in again.";
         } else if (result.status === 413) {
-          message =
+          fallback =
             "Image is too large for the server. Please choose a smaller file.";
         } else if (result.status === 415) {
-          message = "Unsupported image format. Please try PNG or JPG.";
-        } else if (result.status === 0) {
-          message = "Network error. Please check your internet connection.";
+          fallback = "Unsupported image format. Please try PNG or JPG.";
         }
 
-        showErrorPopup("Request Failed", message);
+        showErrorPopup("Request Failed", getDisplayMessage(result, fallback));
         return;
       }
 
@@ -259,7 +300,7 @@ const BillDataScreen = ({ navigation }) => {
         message: "Bill data saved successfully.",
       });
 
-      setTimeout(() => {
+      redirectTimerRef.current = setTimeout(() => {
         if (navigation?.replace) navigation.replace("DashboardScreen");
         else navigation?.navigate?.("DashboardScreen");
       }, 1200);
@@ -282,6 +323,26 @@ const BillDataScreen = ({ navigation }) => {
         />
         <ScreenBackground />
         <DashboardSkeleton />
+      </SafeAreaView>
+    );
+  }
+
+  // ---------- Render: billing cycle expired notice ----------
+  if (cycleExpiredMessage) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <StatusBar
+          barStyle="dark-content"
+          backgroundColor={COLORS.background}
+        />
+        <ScreenBackground />
+        <View style={styles.cycleExpiredWrap}>
+          <EmptyState
+            icon="calendar-outline"
+            title="Billing Cycle Expired"
+            message={cycleExpiredMessage}
+          />
+        </View>
       </SafeAreaView>
     );
   }
@@ -405,6 +466,11 @@ const styles = StyleSheet.create({
   },
   submitButton: {
     marginTop: SPACING.xs,
+  },
+  cycleExpiredWrap: {
+    flex: 1,
+    justifyContent: "center",
+    paddingHorizontal: SPACING.xl,
   },
 });
 

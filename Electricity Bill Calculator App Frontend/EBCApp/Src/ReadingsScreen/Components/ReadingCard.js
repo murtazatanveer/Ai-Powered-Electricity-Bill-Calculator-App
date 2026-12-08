@@ -1,8 +1,8 @@
+import { memo } from "react";
 import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS, SPACING, TYPOGRAPHY, BORDER_RADIUS } from "../../Theme/colors";
 import { formatReadingDate, formatCurrency } from "../Utils/formatMonthYear";
-import useCountUp from "../../Common/Hooks/useCountUp";
 
 const getStatusMeta = (status) => {
   if (status === "Protected")
@@ -27,12 +27,10 @@ const getStatusMeta = (status) => {
   };
 };
 
-const ReadingCard = ({ reading, onPress, onDelete, isLast = false }) => {
+const ReadingCard = memo(({ reading, onPress, onDelete, isLast = false }) => {
   const meta = getStatusMeta(reading.status);
-
-  // Animated numbers — run on mount, restart if the reading's values change
-  const animatedUnits = useCountUp(reading.consumedUnits ?? 0, 2400);
-  const animatedBill = useCountUp(reading.totalBill ?? 0, 2400);
+  const consumedUnits = reading.consumedUnits ?? 0;
+  const totalBill = reading.totalBill ?? 0;
 
   return (
     <TouchableOpacity
@@ -48,7 +46,7 @@ const ReadingCard = ({ reading, onPress, onDelete, isLast = false }) => {
         <Text style={styles.date}>{formatReadingDate(reading.createdAt)}</Text>
 
         <Text style={styles.units}>
-          {animatedUnits} <Text style={styles.unitsUnit}>kWh</Text>
+          {consumedUnits} <Text style={styles.unitsUnit}>kWh</Text>
         </Text>
 
         <View
@@ -70,9 +68,7 @@ const ReadingCard = ({ reading, onPress, onDelete, isLast = false }) => {
           <Ionicons name="receipt-outline" size={12} color={COLORS.primary} />
           <Text style={styles.billBadgeLabel}>BILL</Text>
         </View>
-        <Text style={styles.billBadgeValue}>
-          {formatCurrency(animatedBill)}
-        </Text>
+        <Text style={styles.billBadgeValue}>{formatCurrency(totalBill)}</Text>
       </View>
 
       {/* ---------- Delete button ---------- */}
@@ -87,7 +83,7 @@ const ReadingCard = ({ reading, onPress, onDelete, isLast = false }) => {
       </TouchableOpacity>
     </TouchableOpacity>
   );
-};
+});
 
 const styles = StyleSheet.create({
   card: {

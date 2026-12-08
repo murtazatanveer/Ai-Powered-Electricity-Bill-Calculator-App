@@ -8,8 +8,8 @@ import {
   Platform,
   Animated,
   StatusBar,
-  SafeAreaView,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 
 import {
@@ -28,7 +28,10 @@ import HeaderWithBack from "../../Common/Components/HeaderWithBack";
 
 import { sendResetEmail } from "../../Config/authService";
 import { getFriendlyFirebaseError } from "../../Config/firebaseErrors";
-import apiClient from "../../Config/apiClient";
+import apiClient, {
+  getDisplayMessage,
+  NETWORK_ERROR_MESSAGE,
+} from "../../Config/apiClient";
 import { API_ENDPOINTS } from "../../Config/ApiEndpoint";
 
 const ForgotPasswordScreen = ({ navigation }) => {
@@ -109,9 +112,7 @@ const ForgotPasswordScreen = ({ navigation }) => {
         setIsLoading(false);
         setBanner({
           type: "error",
-          message:
-            check.message ||
-            "Network error. Please check your internet connection.",
+          message: NETWORK_ERROR_MESSAGE,
         });
         return;
       }
@@ -120,7 +121,10 @@ const ForgotPasswordScreen = ({ navigation }) => {
         setIsLoading(false);
         setBanner({
           type: "error",
-          message: "Something went wrong on our end. Please try again.",
+          message: getDisplayMessage(
+            check,
+            "Something went wrong on our end. Please try again.",
+          ),
         });
         return;
       }
@@ -131,7 +135,10 @@ const ForgotPasswordScreen = ({ navigation }) => {
         setEmailError("No account found with this email");
         setBanner({
           type: "error",
-          message: "No account found with this email. Please sign up first.",
+          message: getDisplayMessage(
+            check,
+            "No account found with this email. Please sign up first.",
+          ),
         });
         return;
       }
@@ -141,7 +148,7 @@ const ForgotPasswordScreen = ({ navigation }) => {
         setIsLoading(false);
         setBanner({
           type: "error",
-          message: check.message || "Could not verify your email.",
+          message: getDisplayMessage(check, "Could not verify your email."),
         });
         return;
       }
@@ -195,6 +202,7 @@ const ForgotPasswordScreen = ({ navigation }) => {
 
   const handleResend = () => {
     setIsSent(false);
+    setBanner({ type: null, message: "" });
     successOpacity.setValue(0);
     successScale.setValue(0.9);
   };
@@ -349,7 +357,7 @@ const ForgotPasswordScreen = ({ navigation }) => {
                     <Text style={styles.successEmail}>{email.trim()}</Text>.
                     {"\n\n"}
                     Follow the link and change your password. Link is valid for
-                    1 hour. Check you gmail inbox
+                    1 hour. Check your email inbox.
                   </Text>
 
                   <PrimaryButton

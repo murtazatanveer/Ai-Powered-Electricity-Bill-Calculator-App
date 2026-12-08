@@ -36,12 +36,19 @@ const withShell =
     />
   );
 
+const DashboardWithShell = withShell(DashboardScreen);
+const ReadingsWithShell = withShell(ReadingsScreen);
+const TariffRatesWithShell = withShell(TariffRatesScreen);
+const SmartRecommendationWithShell = withShell(SmartRecommendationScreen);
+
 export default function Layout() {
   const [initialRoute, setInitialRoute] = useState(null);
 
   useEffect(() => {
     const unsubscribe = auth.onAuthStateChanged((user) => {
-      setInitialRoute(user ? "BillDataScreen" : "SplashScreen");
+      setInitialRoute((prev) =>
+        prev ?? (user && user.emailVerified ? "BillDataScreen" : "SplashScreen"),
+      );
     });
 
     return unsubscribe;
@@ -84,20 +91,20 @@ export default function Layout() {
       {/* ---------- Post-login, with shell ---------- */}
       <Stack.Screen
         name="DashboardScreen"
-        component={withShell(DashboardScreen)}
+        component={DashboardWithShell}
       />
       <Stack.Screen
         name="ReadingsScreen"
-        component={withShell(ReadingsScreen)}
+        component={ReadingsWithShell}
       />
       <Stack.Screen
         name="TariffRatesScreen"
-        component={withShell(TariffRatesScreen)}
+        component={TariffRatesWithShell}
       />
 
       <Stack.Screen
         name="SmartRecommendationScreen"
-        component={withShell(SmartRecommendationScreen)}
+        component={SmartRecommendationWithShell}
       />
 
       {/* ---------- Detail screens (no shell) ---------- */}

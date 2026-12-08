@@ -6,6 +6,11 @@ import { COLORS, SPACING, TYPOGRAPHY, BORDER_RADIUS } from "../../Theme/colors";
 const InfoBanner = ({ type, message, onHide, autoDismissMs = 3000 }) => {
   const opacity = useRef(new Animated.Value(0)).current;
   const timerRef = useRef(null);
+  const onHideRef = useRef(onHide);
+
+  useEffect(() => {
+    onHideRef.current = onHide;
+  }, [onHide]);
 
   useEffect(() => {
     if (!type) return;
@@ -23,14 +28,14 @@ const InfoBanner = ({ type, message, onHide, autoDismissMs = 3000 }) => {
           toValue: 0,
           duration: 200,
           useNativeDriver: true,
-        }).start(() => onHide?.());
+        }).start(() => onHideRef.current?.());
       }, autoDismissMs);
     }
 
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [type, message, autoDismissMs, opacity, onHide]);
+  }, [type, message, autoDismissMs, opacity]);
 
   if (!type) return null;
 
