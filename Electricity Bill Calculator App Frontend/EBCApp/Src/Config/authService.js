@@ -3,7 +3,10 @@
 import {
   createUserWithEmailAndPassword,
   deleteUser,
+  GoogleAuthProvider,
+  signInWithCredential,
   signInWithEmailAndPassword,
+  signInWithPopup,
   sendPasswordResetEmail,
   sendEmailVerification,
   signOut,
@@ -92,6 +95,35 @@ export const sendResetEmail = async (email) => {
     return { success: true, error: null };
   } catch (error) {
     return { success: false, error };
+  }
+};
+
+/**
+ * Sign in with Google on Expo Web via Firebase popup (forces account chooser).
+ * Returns { success, user, error }.
+ */
+export const signInWithGooglePopup = async () => {
+  try {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    const credential = await signInWithPopup(auth, provider);
+    return { success: true, user: credential.user, error: null };
+  } catch (error) {
+    return { success: false, user: null, error };
+  }
+};
+
+/**
+ * Sign in with a Google OAuth ID token (used on Android & iOS via expo-auth-session).
+ * Returns { success, user, error }.
+ */
+export const signInWithGoogleIdToken = async (idToken) => {
+  try {
+    const googleCredential = GoogleAuthProvider.credential(idToken);
+    const credential = await signInWithCredential(auth, googleCredential);
+    return { success: true, user: credential.user, error: null };
+  } catch (error) {
+    return { success: false, user: null, error };
   }
 };
 

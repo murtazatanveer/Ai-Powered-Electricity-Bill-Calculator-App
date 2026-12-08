@@ -2,6 +2,7 @@
   "expo": {
     "name": "EBCApp",
     "slug": "EBCApp",
+    "scheme": "ebcapp",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/splash-icon.png",
@@ -26,7 +27,8 @@
       "expo-secure-store",
       "expo-image-picker",
       "expo-status-bar",
-      "expo-font"
+      "expo-font",
+      "expo-web-browser"
     ]
   }
 }

@@ -30,6 +30,14 @@ const FIREBASE_ERROR_MAP = {
   "auth/internal-error": "Something went wrong. Please try again.",
   "auth/invalid-credential":
     "Invalid credentials. Please check your email and password.",
+
+  // Google OAuth
+  "auth/popup-closed-by-user": "Google sign-in was cancelled.",
+  "auth/cancelled-popup-request": "Google sign-in was cancelled.",
+  "auth/popup-blocked":
+    "Sign-in popup was blocked by your browser. Please allow popups and try again.",
+  "auth/account-exists-with-different-credential":
+    "An account already exists with this email using a different sign-in method.",
 };
 
 // Optional: map specific codes to specific field names so the error
