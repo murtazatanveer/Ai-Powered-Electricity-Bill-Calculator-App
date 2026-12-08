@@ -17,8 +17,8 @@ def registerJobs():
     scheduler.add_job(
         runTariffRefresh,
         trigger="cron",
-        hour=3,
-        minute=0,
+        hour=4,
+        minute=35,
         id="tariffRefresh",
         replace_existing=True,
         misfire_grace_time=3600,   # tolerate up to 1h delay

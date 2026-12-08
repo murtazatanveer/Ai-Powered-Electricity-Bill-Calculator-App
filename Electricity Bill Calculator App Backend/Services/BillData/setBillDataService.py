@@ -1,10 +1,11 @@
 # Services/BillData/setBillDataService.py
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Any
 
 from Models.billDataModels import BillData
 from Services.Shared.billCalculator import LIFELINE_THRESHOLD, PROTECTED_THRESHOLD
 from Configuration.firestore_client import get_db
+from Services.BillData.getBillDataService import invalidateBillDataCache
 from Utils.firestoreHelpers import docExists, setDoc
 
 
@@ -150,7 +151,10 @@ async def saveBillData(uid: str, userBillData: BillData) -> tuple[bool, str]:
     if await docExists("BillData", uid):
         return False, "Bill Data Already Exists"
 
-    await setDoc("BillData", uid, userBillData.model_dump())
+    doc = userBillData.model_dump()
+    doc["updatedAt"] = datetime.now(timezone.utc)
+    await setDoc("BillData", uid, doc)
+    await invalidateBillDataCache(uid)
     return True, ""
 
 
@@ -163,8 +167,10 @@ async def replaceBillData(uid: str, userBillData: BillData) -> None:
         async for doc in db.collection("Readings").where("uid", "==", uid).stream()
     ]
 
+    doc = userBillData.model_dump()
+    doc["updatedAt"] = datetime.now(timezone.utc)
     batch = db.batch()
-    batch.set(billRef, userBillData.model_dump())
+    batch.set(billRef, doc)
     ops = 1
     for ref in readingRefs:
         if ops >= 450:
@@ -174,3 +180,4 @@ async def replaceBillData(uid: str, userBillData: BillData) -> None:
         batch.delete(ref)
         ops += 1
     await batch.commit()
+    await invalidateBillDataCache(uid)

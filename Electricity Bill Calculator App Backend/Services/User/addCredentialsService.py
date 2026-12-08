@@ -1,4 +1,6 @@
 # Services/User/addCredentialsService.py
+from datetime import datetime, timezone
+
 from Utils.firestoreHelpers import docExists, setDoc
 
 
@@ -16,6 +18,7 @@ async def createUser(uid: str, email: str | None, fullName: str) -> str:
     await setDoc("Users", uid, {
         "fullName": fullName,
         "email": email,
+        "createdAt": datetime.now(timezone.utc),
     })
 
     return f"Users/{uid}"

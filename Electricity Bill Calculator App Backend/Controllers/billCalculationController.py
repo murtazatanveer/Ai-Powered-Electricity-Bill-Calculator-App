@@ -24,7 +24,7 @@ async def _calculateAndSaveBill(
     qtaRate: float,
 ) -> JSONResponse:
     # 1) Fetch user's BillData
-    billData = await getBillData(uid)
+    billData = await getBillData(uid, bypassCache=True)
     if billData is None:
         return errorResponse(409, "Bill Data does not exist")
 

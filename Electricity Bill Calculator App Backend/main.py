@@ -11,6 +11,7 @@ from Configuration.config import settings
 from Configuration.firestore_client import get_db, close_db
 from Configuration.firebase_client import get_firebase_app
 from Configuration.gemini_client import get_gemini_client
+from Configuration.redis_client import get_redis, close_redis
 from TariffDataExtraction.tariffDataScheduler import scheduler, registerJobs
 from Services.Shared.mlModelLoader import loadModel
 from Utils.responseHelper import errorResponse, serverErrorResponse
@@ -47,6 +48,13 @@ async def lifespan(app: FastAPI):
     get_gemini_client()
     logger.info("✅ Gemini client ready → %s", settings.gemini_model)
 
+    # ── Redis (async) ──
+    try:
+        await get_redis().ping()
+        logger.info("✅ Redis client ready")
+    except Exception:
+        logger.warning("⚠️ Redis unreachable on startup; continuing without Redis warmup", exc_info=True)
+
     # ── ML model (load once) ──
     loadModel()
     logger.info("✅ ML model loaded")
@@ -61,6 +69,9 @@ async def lifespan(app: FastAPI):
     # ── Shutdown ──
     scheduler.shutdown(wait=False)
     logger.info("🛑 Scheduler stopped")
+
+    await close_redis()
+    logger.info("🔌 Redis client closed")
 
     await close_db()
     logger.info("🔌 Firestore client closed")

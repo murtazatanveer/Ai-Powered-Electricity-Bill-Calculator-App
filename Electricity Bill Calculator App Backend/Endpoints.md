@@ -2,7 +2,9 @@
 
 All protected endpoints verify the Firebase ID token through the `verifyToken` dependency in `Dependencies/verifyAuthToken.py` using the `authToken` request header (prefixed with `Bearer_`). Invalid or expired tokens raise an HTTP `401` error formatted by the global `httpExceptionHandler` in `main.py` using `errorResponse` (`displayUi=False`). Request validation failures across all routes are caught by the global `validationExceptionHandler` in `main.py` and returned as HTTP `422` via `errorResponse` (`displayUi=False`). Unexpected server errors across controllers and unhandled application exceptions (via `unhandledExceptionHandler` in `main.py`) are handled through `serverErrorResponse` in `Utils/responseHelper.py`, which logs the full exception traceback and returns HTTP `500` with `displayUi=True`.
 
-In addition, gated endpoints (all `/bill-calculation`, `/ml-model`, and `/smart-recommendation` routes, plus `GET /bill-data/get-bill-data`) run the user-specific `checkBillingCycle` dependency in `Dependencies/checkBillingCycle.py` after `verifyToken`. Using the user's `BillData/{uid}` document (`readingDate` and `billingHistory[0].month`), it computes the active billing cycle end date in Pakistan time (`Asia/Karachi`, clamping days 29–31 to the closing month's length). While the current PKT date is on or before the cycle end date, requests proceed normally; once past it, the dependency blocks only that user with HTTP `403` (`displayUi=True`, `code="BILLING_CYCLE_EXPIRED"`, and `oneYearPassed`): when 1–11 billing months have passed, `oneYearPassed` is `False` and `data` includes `monthsPassed` and `requiredMonths` (chronological `"Mon YYYY"` strings); when 12 or more months have passed, `oneYearPassed` is `True`, `data` is omitted, and the message prompts the user to upload their latest electricity bill. If `BillData/{uid}` does not exist yet (or lacks valid cycle fields), `checkBillingCycle` passes through so onboarding and endpoint-specific `404`/`409` handling remain unaffected. All `/user` routes, `POST /bill-data`, `POST /bill-data/months-cycle-data/manual`, and `POST /bill-data/bill-cycle-data/image` are excluded from this check.
+In addition, gated endpoints (all `/bill-calculation`, `/ml-model`, and `/smart-recommendation` routes, plus `GET /bill-data/get-bill-data`) run the user-specific `checkBillingCycle` dependency in `Dependencies/checkBillingCycle.py` after `verifyToken`. Using the user's `BillData/{uid}` document (`readingDate` and `billingHistory[0].month`), it computes the active billing cycle end date in Pakistan time (`Asia/Karachi`, clamping days 29–31 to the closing month's length). While the current PKT date is on or before the cycle end date, requests proceed normally; once past it, the dependency blocks only that user with HTTP `403` (`displayUi=True`, `code="BILLING_CYCLE_EXPIRED"`, and `oneYearPassed`): when 1–11 billing months have passed, `oneYearPassed` is `False` and `data` includes `monthsPassed` and `requiredMonths` (chronological `"Mon YYYY"` strings); when 12 or more months have passed, `oneYearPassed` is `True`, `data` is omitted, and the message prompts the user to upload their latest electricity bill. If `BillData/{uid}` does not exist yet (or lacks valid cycle fields), `checkBillingCycle` passes through so onboarding and endpoint-specific `404`/`409` handling remain unaffected. All `/user` routes, `POST /bill-data`, `POST /bill-data/months-cycle-data/manual`, and `POST /bill-data/months-cycle-data/image` are excluded from this check.
+
+All API endpoints also enforce application-level Redis rate limiting via `Dependencies/rateLimiter.py` using an atomic Lua Sliding Window Counter and a hybrid `IP + email` (User/Auth) or `IP + uid` (all other routes) strategy, running before `checkBillingCycle` on gated routes: User/Auth (`5/min` per email, `15/min` per IP), Bill Data & Cycle Updates (`5/2min` per uid, `15/2min` per IP), Data Reads (`15/min` per uid, `45/min` per IP), Bill Calculation & Meter OCR (`5/min` per uid, `15/min` per IP), Model Inputs Mutations (`5/min` per uid, `15/min` per IP), and ML & Smart Recommendations (`10/min` per uid, `30/min` per IP). In addition, the three Gemini OCR endpoints (`POST /bill-data`, `POST /bill-data/months-cycle-data/image`, and `POST /bill-calculation/meter-reading`) share a secondary daily cap of `25` requests per 24 hours per `uid`. Exceeding any limit returns HTTP `429` with `displayUi=True`, a user-friendly message, and a `Retry-After` header; Redis errors fail open.
 
 ---
 
@@ -76,7 +78,7 @@ In addition, gated endpoints (all `/bill-calculation`, `/ml-model`, and `/smart-
 
 #### Endpoint Execution Flow
 1. FastAPI verifies the Firebase ID token via `verifyToken` and delegates to `handleGetBillData` in `Controllers/billDataController.py`.
-2. The controller calls `getBillData` in `Services/BillData/getBillDataService.py` (using `getDoc` from `Utils/firestoreHelpers.py`) to fetch `BillData/{uid}`.
+2. The controller calls `getBillData` in `Services/BillData/getBillDataService.py`, which uses Redis Cache-Aside (`bill_data:{uid}`, 21,600s / 6-hour TTL, fail-open fallback to Firestore via `getDoc`, never caching `None`; invalidated after every `BillData` mutation).
 3. If no document exists for the user, the controller returns HTTP `404` via `errorResponse` (`displayUi=False`).
 4. If found, the controller returns HTTP `200` via `successResponse` (`displayUi=False`) with the `BillData` document in `data`.
 5. Any unexpected exception is caught and returned as HTTP `500` via `serverErrorResponse` (`displayUi=True`).
@@ -169,7 +171,7 @@ All endpoints on this router require `checkBillingCycle` (`Dependencies/checkBil
 
 #### Endpoint Execution Flow
 1. FastAPI verifies the Firebase ID token via `verifyToken` and delegates to `handleGetTariffRates` in `Controllers/billCalculationController.py`.
-2. The controller calls `getTariffRates` in `Services/BillCalculation/getTariffRatesService.py`, which reads the configured document from the Firestore `TariffRates` collection via `getDoc`.
+2. The controller calls `getTariffRates` in `Services/BillCalculation/getTariffRatesService.py`, which uses Redis Cache-Aside (`tariff_rates:{docId}`, 86,400s TTL, fail-open fallback to Firestore `TariffRates` via `getDoc`; invalidated by `extractTariffRates` immediately after Firestore updates).
 3. If the tariff document is missing, the controller returns HTTP `404` via `errorResponse` (`displayUi=True`).
 4. Any Firestore timestamp fields on the document are converted to ISO 8601 strings, and the controller returns HTTP `200` via `successResponse` (`displayUi=False`) with the tariff configuration in `data`.
 5. Unexpected exceptions return HTTP `500` via `serverErrorResponse`.
@@ -241,7 +243,7 @@ All endpoints on this router require `checkBillingCycle` (`Dependencies/checkBil
 #### Endpoint Execution Flow
 1. FastAPI reads optional non-negative `FPA` and `QTA` query parameters (`>= 0`, defaulting to `0.0`), verifies the Firebase ID token via `verifyToken`, and delegates to `handlePredictBill` in `Controllers/predictionController.py`.
 2. The controller fetches `BillData/{uid}` via `getBillData` (`Services/BillData/getBillDataService.py`); missing `BillData` returns HTTP `409` (`displayUi=False`), and empty `billingHistory` returns HTTP `422` (`displayUi=False`).
-3. The controller fetches the user's stored household/appliance parameters from `ModelInputs/{uid}` via `getModelInput` in `Services/Shared/modelInputHelper.py`; if missing, it returns HTTP `409` (`displayUi=False`).
+3. The controller fetches the user's stored household/appliance parameters from `ModelInputs/{uid}` via `getModelInput` in `Services/Shared/modelInputHelper.py`, which uses Redis Cache-Aside (`model_inputs:{uid}`, 86,400s / 24-hour TTL, fail-open fallback to Firestore, ISO timestamp normalization, never caching `None`); if missing, it returns HTTP `409` (`displayUi=False`).
 4. The controller calls `predictBill` in `Services/Prediction/predictBillService.py`, which retrieves the loaded XGBoost pipeline via `getModel` (`Services/Shared/mlModelLoader.py`) and runs inference on the user's model inputs. Runtime failures return HTTP `500` via `serverErrorResponse`.
 5. The controller maps the raw ML prediction into the user's historical unit deciles using `mapPredictionToUnits` (`computeUnitsPercentiles` and `findPredictionBucket`) in `Services/Prediction/predictBillService.py`; if fewer than 12 months of valid billing history are available, it returns HTTP `422` (`displayUi=True`).
 6. It determines `effectiveStatus` using `decideNewStatus` (`Services/Shared/billCalculator.py`) without modifying `BillData` in Firestore.
@@ -260,7 +262,7 @@ All endpoints on this router require `checkBillingCycle` (`Dependencies/checkBil
 #### Endpoint Execution Flow
 1. FastAPI validates the JSON body against `ModelInput` (`Models/mlInputModel.py`), verifies the Firebase ID token via `verifyToken`, and delegates to `handleSetModelInput` in `Controllers/predictionController.py`.
 2. The controller checks whether `ModelInputs/{uid}` already exists via `modelInputExists` in `Services/Shared/modelInputHelper.py`; if it exists, it returns HTTP `409` via `errorResponse` (`displayUi=False`).
-3. The controller dumps the validated model excluding `FPA` and `QTA`, and writes it to `ModelInputs/{uid}` via `saveModelInput` in `Services/Prediction/setModelInputService.py` (using `setDoc`).
+3. The controller dumps the validated model excluding `FPA` and `QTA`, writes it (with `updatedAt`) to `ModelInputs/{uid}` via `saveModelInput` in `Services/Prediction/setModelInputService.py` (using `setDoc`), and invalidates `model_inputs:{uid}` in Redis.
 4. The controller returns HTTP `201` via `successResponse` (`displayUi=True`).
 5. Unexpected exceptions return HTTP `500` via `serverErrorResponse`.
 
@@ -277,7 +279,7 @@ All endpoints on this router require `checkBillingCycle` (`Dependencies/checkBil
 1. FastAPI validates the JSON body against `ModelInputUpdate` (`Models/mlInputModel.py`), verifies the Firebase ID token via `verifyToken`, and delegates to `handleUpdateModelInput` in `Controllers/predictionController.py`.
 2. The controller checks `modelInputExists` (`Services/Shared/modelInputHelper.py`); if `ModelInputs/{uid}` does not exist, it returns HTTP `404` via `errorResponse` (`displayUi=False`).
 3. The controller extracts only the fields explicitly provided by the client (`exclude_unset` and `exclude_none`); if no fields were provided, it returns HTTP `400` (`displayUi=False`).
-4. It merges the updated fields into `ModelInputs/{uid}` via `mergeModelInput` in `Services/Prediction/updateModelInputService.py` (using `updateDoc`).
+4. It merges the updated fields (with `updatedAt`) into `ModelInputs/{uid}` via `mergeModelInput` in `Services/Prediction/updateModelInputService.py` (using `updateDoc`), and invalidates `model_inputs:{uid}` in Redis.
 5. The controller returns HTTP `200` via `successResponse` (`displayUi=True`).
 6. Unexpected exceptions return HTTP `500` via `serverErrorResponse`.
 

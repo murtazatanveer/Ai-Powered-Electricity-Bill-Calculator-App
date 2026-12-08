@@ -43,3 +43,7 @@ yarn-error.*
 # Firebase Configuration Files
 
 FirebaseConfig.js
+
+# Serena
+
+.serena/

@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 
 from Dependencies.checkBillingCycle import checkBillingCycle
+from Dependencies.rateLimiter import rateLimitUid
 from Dependencies.verifyAuthToken import verifyToken
 from Controllers.billDataController import (
     handleBillData,
@@ -22,7 +23,10 @@ from Models.billDataModels import (
 router = APIRouter(prefix="/bill-data",tags=["Bill Data"])
 
 
-@router.post("")
+@router.post(
+    "",
+    dependencies=[Depends(rateLimitUid("bill_data", 5, 15, 120, ocrDailyCap=True))],
+)
 async def setBillData(
     disco: Annotated[DiscoType, Form(...)],
     status: Annotated[ConsumerStatus, Form(...)],
@@ -41,12 +45,18 @@ async def setBillData(
     )
 
 
-@router.get("/get-bill-data", dependencies=[Depends(checkBillingCycle)])
+@router.get(
+    "/get-bill-data",
+    dependencies=[Depends(rateLimitUid("data_reads", 15, 45, 60)), Depends(checkBillingCycle)],
+)
 async def getBillDataRoute(decoded: dict = Depends(verifyToken)):
     return await handleGetBillData(decoded)
 
 
-@router.post("/months-cycle-data/manual")
+@router.post(
+    "/months-cycle-data/manual",
+    dependencies=[Depends(rateLimitUid("bill_data", 5, 15, 120))],
+)
 async def manualMonthsCycleDataRoute(
     entries: list[ManualMonthCycleEntry],
     decoded: dict = Depends(verifyToken),
@@ -54,7 +64,10 @@ async def manualMonthsCycleDataRoute(
     return await handleManualCycleUpdate(entries=entries, decoded=decoded)
 
 
-@router.post("/months-cycle-data/image")
+@router.post(
+    "/months-cycle-data/image",
+    dependencies=[Depends(rateLimitUid("bill_data", 5, 15, 120, ocrDailyCap=True))],
+)
 async def imageBillCycleDataRoute(
     billImage: UploadFile = File(...),
     decoded: dict = Depends(verifyToken),

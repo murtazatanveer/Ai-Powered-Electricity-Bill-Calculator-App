@@ -26,6 +26,7 @@ def predictBill(input: ModelInput | dict[str, Any]) -> float:
     try:
         model = getModel()
         data = input.model_dump(exclude={"FPA", "QTA"}) if isinstance(input, ModelInput) else dict(input)
+        data.pop("updatedAt", None)
         df = pd.DataFrame([data])
 
         # Match the training-time dtypes for the string columns

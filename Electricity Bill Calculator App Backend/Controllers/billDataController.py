@@ -51,7 +51,7 @@ async def handleBillData(
 
         # 0) Pre-OCR existence check (avoids spending Gemini OCR quota)
         if oneYearPassed:
-            existingBillData = await getBillData(uid)
+            existingBillData = await getBillData(uid, bypassCache=True)
             if existingBillData is None:
                 return errorResponse(
                     404,
@@ -204,7 +204,7 @@ async def handleManualCycleUpdate(
     try:
         uid = decoded["uid"]
 
-        billData = await getBillData(uid)
+        billData = await getBillData(uid, bypassCache=True)
         if billData is None:
             return errorResponse(
                 404,
@@ -298,7 +298,7 @@ async def handleImageCycleUpdate(
             return errRes
 
         # 2) Fail-fast pre-checks before calling Gemini
-        billData = await getBillData(uid)
+        billData = await getBillData(uid, bypassCache=True)
         if billData is None:
             return errorResponse(
                 404,

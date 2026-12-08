@@ -1,6 +1,8 @@
 # Services/BillData/manualCycleUpdateService.py
+from datetime import datetime, timezone
 from typing import Any
 
+from Services.BillData.getBillDataService import invalidateBillDataCache
 from Utils.firestoreHelpers import updateDoc
 from Models.billDataModels import ManualMonthCycleEntry
 from Services.Shared.billCalculator import (
@@ -137,4 +139,5 @@ def buildUpdatedCycleData(
 
 async def applyManualCycleUpdate(uid: str, updateFields: dict[str, Any]) -> None:
     """Update BillData/{uid} while preserving existing Readings documents."""
-    await updateDoc("BillData", uid, updateFields)
+    await updateDoc("BillData", uid, {**updateFields, "updatedAt": datetime.now(timezone.utc)})
+    await invalidateBillDataCache(uid)

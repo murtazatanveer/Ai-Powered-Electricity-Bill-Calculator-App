@@ -2,15 +2,18 @@
 from datetime import datetime, timezone
 
 from Configuration.firestore_client import get_db
+from Services.BillData.getBillDataService import invalidateBillDataCache
 from Utils.firestoreHelpers import addDoc, updateDoc
 
 
 async def updateBillStatus(uid: str, newStatus: str) -> None:
-    await updateDoc("BillData", uid, {"status": newStatus})
+    await updateDoc("BillData", uid, {"status": newStatus, "updatedAt": datetime.now(timezone.utc)})
+    await invalidateBillDataCache(uid)
 
 
 async def updateMonthlyRunningUnits(uid: str, newReading: int) -> None:
-    await updateDoc("BillData", uid, {"monthlyRunningUnits": newReading})
+    await updateDoc("BillData", uid, {"monthlyRunningUnits": newReading, "updatedAt": datetime.now(timezone.utc)})
+    await invalidateBillDataCache(uid)
 
 
 async def saveBillBreakdown(uid: str, billResult: dict) -> str:
@@ -36,7 +39,8 @@ async def persistBillCalculation(
     batch = db.batch()
 
     billDataRef = db.collection("BillData").document(uid)
-    billDataUpdate: dict = {"monthlyRunningUnits": newReading}
+    nowUtc = datetime.now(timezone.utc)
+    billDataUpdate: dict = {"monthlyRunningUnits": newReading, "updatedAt": nowUtc}
     if newStatus:
         billDataUpdate["status"] = newStatus
     batch.update(billDataRef, billDataUpdate)
@@ -49,4 +53,5 @@ async def persistBillCalculation(
     })
 
     await batch.commit()
+    await invalidateBillDataCache(uid)
     return readingRef.id

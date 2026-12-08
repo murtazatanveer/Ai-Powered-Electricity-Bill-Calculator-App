@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from Configuration.firestore_client import get_db
+from Services.BillData.getBillDataService import invalidateBillDataCache
 from Utils.firestoreHelpers import getDoc
 
 PKT = ZoneInfo("Asia/Karachi")
@@ -101,8 +102,11 @@ async def deleteReading(docId: str, uid: str) -> tuple[bool, str]:
         batch = db.batch()
         batch.delete(db.collection("Readings").document(docId))
         if billDataUpdate:
+            billDataUpdate["updatedAt"] = datetime.now(timezone.utc)
             batch.update(db.collection("BillData").document(uid), billDataUpdate)
         await batch.commit()
+        if billDataUpdate:
+            await invalidateBillDataCache(uid)
 
         return True, ""
 

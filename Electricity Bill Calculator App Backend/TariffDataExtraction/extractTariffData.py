@@ -9,6 +9,7 @@ from Utils.cleanHtml import cleanHTML
 from Utils.fetchHtml import fetchHTML
 from Utils.extractJson import extractJSON
 from Prompts.tariffDataExtraction import TARIFF_DATA_EXTRACTION_PROMPT
+from Services.BillCalculation.getTariffRatesService import invalidateTariffRatesCache
 
 logger = logging.getLogger(__name__)
 URL = settings.tariff_data_extraction_url
@@ -25,6 +26,7 @@ async def extractTariffRates():
             logger.warning("Tariff extraction returned unsuccessful response: %s", tariffData)
             return
 
+        tariffData.pop("success", None)
         tariffData["updatedAt"] = firestore.SERVER_TIMESTAMP
 
         db = get_db()
@@ -32,6 +34,7 @@ async def extractTariffRates():
             tariffData, merge=True
         )
         logger.info("Tariff rates updated in Firestore.")
+        await invalidateTariffRatesCache()
 
     except Exception:
         logger.exception("Failed to extract and update tariff rates")
