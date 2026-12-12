@@ -128,7 +128,7 @@ async def unhandledExceptionHandler(request: Request, exc: Exception):
     return serverErrorResponse(f"Unhandled exception on {request.method} {request.url.path}")
 
 
-@app.get("/", dependencies=[Depends(rateLimitIp("health", 10, 60))])
+@app.get("/", dependencies=[Depends(rateLimitIp("health", 60, 60))])
 def welcome_message():
     return {
         "message": "Welcome to Electricity Bill Calculator App Backend. And Fast Api Server is working fine and satisfactory",

@@ -1,0 +1,43 @@
+services:
+  - type: web
+    name: electricity-bill-calculator-backend
+    runtime: python
+    plan: free
+    region: singapore
+    rootDir: Electricity Bill Calculator App Backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /
+    autoDeployTrigger: commit
+    buildFilter:
+      paths:
+        - Electricity Bill Calculator App Backend/**
+      ignoredPaths:
+        - Electricity Bill Calculator App Backend/Tests/**
+        - "**/*.ipynb"
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: GCP_PROJECT_ID
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: TARIFF_DATA_EXTRACTION_URL
+        sync: false
+      - key: TARIFF_DATA_DOCUMENT_ID
+        sync: false
+      - key: GOOGLE_APPLICATION_CREDENTIALS
+        value: /etc/secrets/service-account.json
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: electricity-bill-calculator-cache
+          property: connectionString
+
+  - type: keyvalue
+    name: electricity-bill-calculator-cache
+    plan: free
+    region: singapore
+    ipAllowList: []
+    maxmemoryPolicy: allkeys-lru
+    persistenceMode: off

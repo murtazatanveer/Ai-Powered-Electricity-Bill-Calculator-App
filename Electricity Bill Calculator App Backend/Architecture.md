@@ -220,7 +220,7 @@ Each group shares its Redis counters across all endpoints belonging to that grou
 ### 7. Health (`health`)
 - **Endpoints:** `GET /`
 - **Counter Scope & Strategy:** IP-only (public, unauthenticated)
-- **Limits (60-second window):** `10` requests per minute per `IP`
+- **Limits (60-second window):** `60` requests per minute per `IP`
 
 ## 3. Secondary Daily Gemini OCR Cap (`ocr_daily`)
 
