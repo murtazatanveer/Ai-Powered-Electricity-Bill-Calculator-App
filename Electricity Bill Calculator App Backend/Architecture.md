@@ -174,10 +174,10 @@ Both `ModelInputs` write paths follow the "Update DB first, then Delete Cache" p
 
 ## 1. Overview & Execution Flow
 
-Application-level rate limiting is implemented in `Dependencies/rateLimiter.py` using the shared async Redis singleton (`Configuration/redis_client.py`) and applied across all 16 API endpoints (the root health-check endpoint `GET /` is unthrottled).
+Application-level rate limiting is implemented in `Dependencies/rateLimiter.py` using the shared async Redis singleton (`Configuration/redis_client.py`) and applied across all 17 API endpoints, including the root health-check endpoint `GET /` (IP-only).
 
 - **Algorithm:** Atomic Redis Lua **Sliding Window Counter** using time-bucketed keys (`rl:{group}:{dimension}:{bucket}:{identifier}`) with a TTL of `2 * windowSeconds`. Each check computes the weighted previous-window count plus current-window count in a single atomic round-trip and rejects requests without incrementing the counter when the limit would be exceeded.
-- **Identification Strategy:** Hybrid **IP + email** for User/Auth routes (with case-insensitive, whitespace-trimmed email normalization) and **IP + uid** for all authenticated non-auth routes. Exceeding either the IP limit or the user/email limit blocks the request.
+- **Identification Strategy:** Hybrid **IP + email** for User/Auth routes (with case-insensitive, whitespace-trimmed email normalization) and **IP + uid** for all authenticated non-auth routes. The root health-check endpoint `GET /` uses **IP-only** limiting. Exceeding either the IP limit or the user/email limit blocks the request.
 - **Execution Order:** On all 11 billing-cycle-gated routes, rate limiting executes **before** `checkBillingCycle` so throttled or expired users are blocked immediately with HTTP `429`. On Gemini OCR routes, short-window `IP` and `uid` checks execute **before** the secondary daily OCR cap so short bursts do not consume the user's daily scan quota.
 - **Client IP Handling:** IPv4-only — scans `X-Forwarded-For` (falling back to `request.client.host`) for the first valid IPv4 address, unwrapping IPv4-mapped IPv6 (`::ffff:x.x.x.x`) and mapping `::1` to `127.0.0.1`. For pure IPv6 clients with no IPv4 address, the IP check is skipped while `uid`/`email` and daily OCR limits remain enforced.
 - **Fail-Open Behavior:** Any Redis error during a rate-limit check is logged as a warning and the request is allowed to proceed so temporary Redis outages do not disrupt API availability.
@@ -216,6 +216,11 @@ Each group shares its Redis counters across all endpoints belonging to that grou
 - **Endpoints:** `GET /smart-recommendation`, `GET /ml-model`
 - **Counter Scope & Strategy:** Shared across the group; hybrid `IP + uid`
 - **Limits (60-second window):** `10` requests per minute per `uid`, `30` requests per minute per `IP`
+
+### 7. Health (`health`)
+- **Endpoints:** `GET /`
+- **Counter Scope & Strategy:** IP-only (public, unauthenticated)
+- **Limits (60-second window):** `10` requests per minute per `IP`
 
 ## 3. Secondary Daily Gemini OCR Cap (`ocr_daily`)
 

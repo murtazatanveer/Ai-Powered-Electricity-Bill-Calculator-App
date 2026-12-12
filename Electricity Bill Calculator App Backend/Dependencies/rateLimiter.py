@@ -229,3 +229,23 @@ def rateLimitPathEmail(
             _raiseTooManyRequests(emailRetry)
 
     return _dependency
+
+
+def rateLimitIp(
+    group: str,
+    ipLimit: int,
+    windowSeconds: int,
+) -> Callable:
+    """IP-only sliding-window rate limiter for public/unauthenticated routes."""
+    async def _dependency(request: Request) -> None:
+        clientIp = getClientIp(request)
+        if clientIp is None:
+            return
+
+        ipAllowed, ipRetry = await _checkSlidingWindow(
+            group, "ip", clientIp, ipLimit, windowSeconds
+        )
+        if not ipAllowed:
+            _raiseTooManyRequests(ipRetry)
+
+    return _dependency

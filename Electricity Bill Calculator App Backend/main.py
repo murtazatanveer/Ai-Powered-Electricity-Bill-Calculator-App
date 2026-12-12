@@ -2,7 +2,7 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -12,6 +12,7 @@ from Configuration.firestore_client import get_db, close_db
 from Configuration.firebase_client import get_firebase_app
 from Configuration.gemini_client import get_gemini_client
 from Configuration.redis_client import get_redis, close_redis
+from Dependencies.rateLimiter import rateLimitIp
 from TariffDataExtraction.tariffDataScheduler import scheduler, registerJobs
 from Services.Shared.mlModelLoader import loadModel
 from Utils.responseHelper import errorResponse, serverErrorResponse
@@ -88,8 +89,8 @@ app = FastAPI(
 # ── CORS ──
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],           # tighten this in production
-    allow_credentials=False,       # must be False when using "*"
+    allow_origins=["*"],           
+    allow_credentials=False,       
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -127,10 +128,10 @@ async def unhandledExceptionHandler(request: Request, exc: Exception):
     return serverErrorResponse(f"Unhandled exception on {request.method} {request.url.path}")
 
 
-@app.get("/")
+@app.get("/", dependencies=[Depends(rateLimitIp("health", 10, 60))])
 def welcome_message():
     return {
-        "message": "Welcome to Electricity Bill Calculator App Backend",
+        "message": "Welcome to Electricity Bill Calculator App Backend. And Fast Api Server is working fine and satisfactory",
         "success": True,
     }
 
