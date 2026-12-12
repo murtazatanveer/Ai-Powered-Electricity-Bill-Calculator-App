@@ -1,9 +1,41 @@
 import { useEffect, useRef } from "react";
-import { Text, StyleSheet, Animated } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import { COLORS, SPACING, TYPOGRAPHY, BORDER_RADIUS } from "../../Theme/colors";
+import { Text, Animated } from "react-native";
+import { useThemedStyles } from "../../Theme";
+
+const createStyles = (theme) => {
+  const { colors, spacing, fonts } = theme;
+  return {
+    banner: {
+      paddingVertical: spacing.md,
+      paddingHorizontal: spacing.lg,
+      borderRadius: 16,
+      marginBottom: spacing.lg,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    bannerError: {
+      backgroundColor: "#DC2626",
+    },
+    bannerSuccess: {
+      backgroundColor: "#3F8500",
+    },
+    bannerText: {
+      fontFamily: fonts.bold,
+      fontSize: 14,
+      lineHeight: 20,
+      textAlign: "center",
+    },
+    bannerTextError: {
+      color: "#FFFFFF",
+    },
+    bannerTextSuccess: {
+      color: "#FFFFFF",
+    },
+  };
+};
 
 const InfoBanner = ({ type, message, onHide, autoDismissMs = 3000 }) => {
+  const styles = useThemedStyles(createStyles);
   const opacity = useRef(new Animated.Value(0)).current;
   const timerRef = useRef(null);
   const onHideRef = useRef(onHide);
@@ -18,7 +50,7 @@ const InfoBanner = ({ type, message, onHide, autoDismissMs = 3000 }) => {
     opacity.setValue(0);
     Animated.timing(opacity, {
       toValue: 1,
-      duration: 250,
+      duration: 220,
       useNativeDriver: true,
     }).start();
 
@@ -26,7 +58,7 @@ const InfoBanner = ({ type, message, onHide, autoDismissMs = 3000 }) => {
       timerRef.current = setTimeout(() => {
         Animated.timing(opacity, {
           toValue: 0,
-          duration: 200,
+          duration: 180,
           useNativeDriver: true,
         }).start(() => onHideRef.current?.());
       }, autoDismissMs);
@@ -40,10 +72,7 @@ const InfoBanner = ({ type, message, onHide, autoDismissMs = 3000 }) => {
   if (!type) return null;
 
   const isError = type === "error";
-  const accentColor = isError ? COLORS.error : COLORS.success;
 
-  // Defensive: banner only renders strings. If a caller ever passes an
-  // object/array, fall back to a generic message instead of crashing.
   const safeMessage =
     typeof message === "string" && message.trim()
       ? message
@@ -57,42 +86,17 @@ const InfoBanner = ({ type, message, onHide, autoDismissMs = 3000 }) => {
         { opacity },
       ]}
     >
-      <Ionicons
-        name={isError ? "alert-circle" : "checkmark-circle"}
-        size={18}
-        color={accentColor}
-      />
-      <Text style={[styles.bannerText, { color: accentColor }]}>
+      <Text
+        style={[
+          styles.bannerText,
+          isError ? styles.bannerTextError : styles.bannerTextSuccess,
+        ]}
+        maxFontSizeMultiplier={1.3}
+      >
         {safeMessage}
       </Text>
     </Animated.View>
   );
 };
-
-const styles = StyleSheet.create({
-  banner: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: SPACING.sm,
-    paddingHorizontal: SPACING.md,
-    borderRadius: BORDER_RADIUS.md,
-    marginBottom: SPACING.md,
-    borderWidth: 1,
-    gap: SPACING.xs,
-  },
-  bannerError: {
-    backgroundColor: "#FDECEA",
-    borderColor: "#F5C6C2",
-  },
-  bannerSuccess: {
-    backgroundColor: "#E8F8EE",
-    borderColor: "#C3E9D0",
-  },
-  bannerText: {
-    flex: 1,
-    fontSize: TYPOGRAPHY.sizes.sm,
-    fontWeight: TYPOGRAPHY.weights.medium,
-  },
-});
 
 export default InfoBanner;

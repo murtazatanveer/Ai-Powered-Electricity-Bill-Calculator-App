@@ -1,5 +1,6 @@
 # Controllers/predictionController.py
 import asyncio
+from datetime import datetime
 
 from fastapi.responses import JSONResponse
 
@@ -12,6 +13,24 @@ from Services.Prediction.predictBillService import mapPredictionToUnits, predict
 from Services.Prediction.setModelInputService import saveModelInput
 from Services.Prediction.updateModelInputService import mergeModelInput
 from Utils.responseHelper import errorResponse, serverErrorResponse, successResponse
+
+def _nextPredictionMonth(billingHistory: list) -> str | None:
+    if not isinstance(billingHistory, list) or not billingHistory:
+        return None
+    latest = billingHistory[0]
+    if not isinstance(latest, dict):
+        return None
+    raw = latest.get("month")
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        dt = datetime.strptime(raw.strip(), "%b %Y")
+    except ValueError:
+        return None
+    next_year = dt.year + (1 if dt.month == 12 else 0)
+    next_month = 1 if dt.month == 12 else dt.month + 1
+    return dt.replace(year=next_year, month=next_month, day=1).strftime("%b %Y")
+
 
 async def handlePredictBill(
     decoded: dict,
@@ -35,7 +54,7 @@ async def handlePredictBill(
         if modelInput is None:
             return errorResponse(409, "Model Input not found. Use /set-model-input first.")
 
-        # 3) ML prediction (offloaded off event loop)
+        # 3) ML prediction 
         try:
             predictedBill = await asyncio.to_thread(predictBill, modelInput)
         except RuntimeError:
@@ -48,7 +67,7 @@ async def handlePredictBill(
 
         mappedUnits = int(round(mapping["mappedUnits"]))
 
-        # 5) Determine effective status for billing (no DB write on BillData)
+        # 5) Determine effective status for billing 
         currentStatus = billData.get("status")
         newStatus = decideNewStatus(
             currentStatus=currentStatus,
@@ -70,17 +89,25 @@ async def handlePredictBill(
             qtaRate=qta or 0.0,
         )
 
-        # 8) Response (no DB persistence)
+        # 8) Response 
+        billBreakDown = {
+            k: v
+            for k, v in billResult["billBreakDown"].items()
+            if not (k in ("FPA", "QTA") and v == 0)
+        }
+
         return successResponse(
             200,
             "Your next monthly bill has been predicted",
             data={
+                "month": _nextPredictionMonth(billingHistory),
+                "units": mappedUnits,
                 "currentStatus": currentStatus,
                 "effectiveStatus": effectiveStatus,
                 "statusWouldChange": effectiveStatus != currentStatus,
                 "totalBill": billResult["totalBill"],
                 "slabWiseEnergyCost": billResult["slabWiseEnergyCost"],
-                "billBreakDown": billResult["billBreakDown"],
+                "billBreakDown": billBreakDown,
             },
         )
     except Exception:
@@ -138,6 +165,22 @@ async def handleUpdateModelInput(
             200,
             "Your home appliance details have been updated successfully.",
            displayUi=True
+        )
+    except Exception:
+        return serverErrorResponse("predictionController failed")
+
+
+async def handleGetModelInputs(decoded: dict) -> JSONResponse:
+    try:
+        uid = decoded["uid"]
+        modelInput = await getModelInput(uid)
+        if modelInput is None:
+            return errorResponse(404, "Model Input not found. Use /set-model-input first.")
+
+        return successResponse(
+            200,
+            "Model inputs fetched successfully",
+            data=modelInput,
         )
     except Exception:
         return serverErrorResponse("predictionController failed")

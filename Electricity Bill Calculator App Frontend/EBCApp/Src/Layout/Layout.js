@@ -1,11 +1,10 @@
-import { useEffect, useState } from "react";
-import { View, StyleSheet } from "react-native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 
-import { COLORS } from "../Theme/colors";
-import { auth } from "../Config/FirebaseConfig";
+import { useTheme } from "../Theme";
 
 import SplashScreen from "../SplashScreen/SplashScreen";
+import PaginatedPageSliderScreen from "../PaginatedPageSliderScreen/PaginatedPageSliderScreen";
 import WelcomeScreen from "../WelcomeScreen/WelcomeScreen";
 import SignUpScreen from "../Auth/SignupScreen/SignupScreen";
 import LoginScreen from "../Auth/LoginScreen/LoginScreen";
@@ -16,68 +15,65 @@ import DashboardScreen from "../DashboardScreen/DashboardScreen";
 import TariffRatesScreen from "../TariffRatesScreen/TariffRatesScreen";
 import SingleReadingScreen from "../SingleReadingScreen/SingleReadingScreen";
 import BillCalculationScreen from "../BillCalculationScreen/BillCalculationScreen";
-
-import ScreenShell from "./Components/ScreenShell";
-import SplashSkeleton from "../Common/Components/SplashSkeleton";
 import SmartRecommendationScreen from "../SmartRecommendationScreen/SmartRecommendationScreen";
+import ModelInputsScreen from "../ModelInputsScreen/ModelInputsScreen";
+import BillPredictionScreen from "../BillPredictionScreen/BillPredictionScreen";
+import PastMonthlyCyclesScreen from "../PastMonthlyCyclesScreen/PastMonthlyCyclesScreen";
+
+import FloatingTabBar from "./Components/FloatingTabBar";
 
 const Stack = createNativeStackNavigator();
+const Tab = createBottomTabNavigator();
 
-// Wrap a screen with the drawer + top bar
-const withShell =
-  (ScreenComponent, options = {}) =>
-  (props) => (
-    <ScreenShell
-      ScreenComponent={ScreenComponent}
-      route={props.route}
-      navigation={props.navigation}
-      rightIcon={options.rightIcon}
-      onRightPress={options.onRightPress}
-    />
+function MainTabs() {
+  const { colors } = useTheme();
+
+  return (
+    <Tab.Navigator
+      screenOptions={{
+        headerShown: false,
+        sceneStyle: { backgroundColor: colors.canvas },
+      }}
+      tabBar={(props) => <FloatingTabBar {...props} />}
+    >
+      <Tab.Screen name="DashboardScreen" component={DashboardScreen} />
+      <Tab.Screen name="ReadingsScreen" component={ReadingsScreen} />
+      <Tab.Screen
+        name="SmartRecommendationScreen"
+        component={SmartRecommendationScreen}
+      />
+      <Tab.Screen
+        name="BillPredictionScreen"
+        component={BillPredictionScreen}
+      />
+      <Tab.Screen name="TariffRatesScreen" component={TariffRatesScreen} />
+      <Tab.Screen name="ModelInputsScreen" component={ModelInputsScreen} />
+    </Tab.Navigator>
   );
-
-const DashboardWithShell = withShell(DashboardScreen);
-const ReadingsWithShell = withShell(ReadingsScreen);
-const TariffRatesWithShell = withShell(TariffRatesScreen);
-const SmartRecommendationWithShell = withShell(SmartRecommendationScreen);
+}
 
 export default function Layout() {
-  const [initialRoute, setInitialRoute] = useState(null);
-
-  useEffect(() => {
-    const unsubscribe = auth.onAuthStateChanged((user) => {
-      setInitialRoute((prev) =>
-        prev ?? (user && user.emailVerified ? "BillDataScreen" : "SplashScreen"),
-      );
-    });
-
-    return unsubscribe;
-  }, []);
-
-  // Firebase hasn't resolved the session yet — show a splash-shaped skeleton.
-  // Typically lasts <150ms.
-  if (!initialRoute) {
-    return (
-      <View style={styles.loading}>
-        <SplashSkeleton />
-      </View>
-    );
-  }
+  const { colors } = useTheme();
 
   return (
     <Stack.Navigator
-      initialRouteName={initialRoute}
+      initialRouteName="SplashScreen"
       screenOptions={{
         headerShown: false,
         animation: "slide_from_left",
         animationDuration: 500,
+        contentStyle: { backgroundColor: colors.canvas },
       }}
     >
-      {/* ---------- Onboarding (no shell) ---------- */}
+      {/* ---------- Onboarding ---------- */}
       <Stack.Screen name="SplashScreen" component={SplashScreen} />
+      <Stack.Screen
+        name="PaginatedPageSliderScreen"
+        component={PaginatedPageSliderScreen}
+      />
       <Stack.Screen name="WelcomeScreen" component={WelcomeScreen} />
 
-      {/* ---------- Auth (no shell) ---------- */}
+      {/* ---------- Auth ---------- */}
       <Stack.Screen name="SignUpScreen" component={SignUpScreen} />
       <Stack.Screen name="LoginScreen" component={LoginScreen} />
       <Stack.Screen
@@ -85,29 +81,20 @@ export default function Layout() {
         component={ForgotPasswordScreen}
       />
 
-      {/* ---------- Post-login, pre-shell (no shell) ---------- */}
+      {/* ---------- Post-login setup ---------- */}
       <Stack.Screen name="BillDataScreen" component={BillDataScreen} />
 
-      {/* ---------- Post-login, with shell ---------- */}
+      {/* ---------- Billing cycle catch-up (no tab bar, no back path) ---------- */}
       <Stack.Screen
-        name="DashboardScreen"
-        component={DashboardWithShell}
-      />
-      <Stack.Screen
-        name="ReadingsScreen"
-        component={ReadingsWithShell}
-      />
-      <Stack.Screen
-        name="TariffRatesScreen"
-        component={TariffRatesWithShell}
+        name="PastMonthlyCyclesScreen"
+        component={PastMonthlyCyclesScreen}
+        options={{ gestureEnabled: false }}
       />
 
-      <Stack.Screen
-        name="SmartRecommendationScreen"
-        component={SmartRecommendationWithShell}
-      />
+      {/* ---------- Main app (Floating Bottom Navigation Bar) ---------- */}
+      <Stack.Screen name="MainTabs" component={MainTabs} />
 
-      {/* ---------- Detail screens (no shell) ---------- */}
+      {/* ---------- Detail screens (tab bar hidden automatically) ---------- */}
       <Stack.Screen
         name="SingleReadingScreen"
         component={SingleReadingScreen}
@@ -119,10 +106,3 @@ export default function Layout() {
     </Stack.Navigator>
   );
 }
-
-const styles = StyleSheet.create({
-  loading: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-});

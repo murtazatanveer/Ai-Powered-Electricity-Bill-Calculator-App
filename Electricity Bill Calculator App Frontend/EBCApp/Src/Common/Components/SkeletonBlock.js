@@ -1,14 +1,15 @@
 import { useEffect, useRef } from "react";
-import { View, StyleSheet, Animated } from "react-native";
-import { COLORS, BORDER_RADIUS } from "../../Theme/colors";
+import { Animated } from "react-native";
+import { useTheme, RADIUS } from "../../Theme";
 
 const SkeletonBlock = ({
   width = "100%",
   height = 16,
-  borderRadius = BORDER_RADIUS.sm,
+  borderRadius = RADIUS.sm,
   style,
 }) => {
-  const opacity = useRef(new Animated.Value(0.5)).current;
+  const { colors } = useTheme();
+  const opacity = useRef(new Animated.Value(0.45)).current;
 
   useEffect(() => {
     const loop = Animated.loop(
@@ -19,7 +20,7 @@ const SkeletonBlock = ({
           useNativeDriver: true,
         }),
         Animated.timing(opacity, {
-          toValue: 0.5,
+          toValue: 0.45,
           duration: 700,
           useNativeDriver: true,
         }),
@@ -31,15 +32,18 @@ const SkeletonBlock = ({
 
   return (
     <Animated.View
-      style={[styles.base, { width, height, borderRadius, opacity }, style]}
+      style={[
+        {
+          backgroundColor: colors.skeleton,
+          width,
+          height,
+          borderRadius,
+          opacity,
+        },
+        style,
+      ]}
     />
   );
 };
-
-const styles = StyleSheet.create({
-  base: {
-    backgroundColor: COLORS.skeleton,
-  },
-});
 
 export default SkeletonBlock;

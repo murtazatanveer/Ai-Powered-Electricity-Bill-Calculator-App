@@ -1,88 +1,91 @@
-import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import { COLORS, SPACING, TYPOGRAPHY, BORDER_RADIUS } from "../../Theme/colors";
+import { View, Text, Pressable } from "react-native";
+import { useThemedStyles } from "../../Theme";
 
 const METER_PHASES = ["Single Phase", "Three Phase"];
 
-const getPhaseMeta = (phase) => {
-  if (phase === "Single Phase") return { icon: "flash-outline" };
-  return { icon: "flash" };
+const createStyles = (theme) => {
+  const { colors, spacing, typography } = theme;
+  return {
+    fieldGroup: {
+      marginBottom: spacing.lg,
+    },
+    fieldLabel: {
+      ...typography.captionMd,
+      color: colors.text,
+      marginBottom: spacing.xs,
+    },
+    row: {
+      flexDirection: "row",
+      gap: spacing.sm,
+    },
+    card: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.surfaceSoft,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 14,
+      paddingVertical: spacing.md,
+      minHeight: 48,
+    },
+    cardSelected: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    label: {
+      ...typography.buttonSm,
+      color: colors.text,
+    },
+    labelSelected: {
+      color: colors.onPrimary,
+    },
+    errorText: {
+      ...typography.captionSm,
+      color: colors.error,
+      marginTop: spacing.xs,
+    },
+  };
 };
 
-const PhaseSelector = ({ value, onChange, error }) => (
-  <View style={styles.fieldGroup}>
-    <Text style={styles.fieldLabel}>Meter Phase</Text>
+const PhaseSelector = ({ value, onChange, error }) => {
+  const styles = useThemedStyles(createStyles);
 
-    <View style={styles.row}>
-      {METER_PHASES.map((phase) => {
-        const meta = getPhaseMeta(phase);
-        const isSelected = value === phase;
-        return (
-          <TouchableOpacity
-            key={phase}
-            onPress={() => onChange?.(phase)}
-            activeOpacity={0.85}
-            style={[styles.card, isSelected && styles.cardSelected]}
-          >
-            <Ionicons
-              name={meta.icon}
-              size={22}
-              color={isSelected ? COLORS.white : COLORS.primary}
-            />
-            <Text style={[styles.label, isSelected && { color: COLORS.white }]}>
-              {phase}
-            </Text>
-          </TouchableOpacity>
-        );
-      })}
+  return (
+    <View style={styles.fieldGroup}>
+      <Text style={styles.fieldLabel} maxFontSizeMultiplier={1.3}>
+        Meter Phase
+      </Text>
+
+      <View style={styles.row}>
+        {METER_PHASES.map((phase) => {
+          const isSelected = value === phase;
+          return (
+            <Pressable
+              key={phase}
+              onPress={() => onChange?.(phase)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: isSelected }}
+              style={[styles.card, isSelected && styles.cardSelected]}
+            >
+              <Text
+                style={[styles.label, isSelected && styles.labelSelected]}
+                maxFontSizeMultiplier={1.25}
+              >
+                {phase}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {error ? (
+        <Text style={styles.errorText} maxFontSizeMultiplier={1.3}>
+          {error}
+        </Text>
+      ) : null}
     </View>
-
-    {error ? <Text style={styles.errorText}>{error}</Text> : null}
-  </View>
-);
-
-const styles = StyleSheet.create({
-  fieldGroup: {
-    marginBottom: SPACING.lg,
-  },
-  fieldLabel: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    fontWeight: TYPOGRAPHY.weights.medium,
-    color: COLORS.textSecondary,
-    marginBottom: SPACING.xs,
-    letterSpacing: 0.3,
-  },
-  row: {
-    flexDirection: "row",
-    gap: SPACING.sm,
-  },
-  card: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: SPACING.xs,
-    backgroundColor: COLORS.white,
-    borderWidth: 1.5,
-    borderColor: COLORS.primary,
-    borderRadius: BORDER_RADIUS.md,
-    paddingVertical: SPACING.md,
-    height: 56,
-  },
-  cardSelected: {
-    backgroundColor: COLORS.primary,
-  },
-  label: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    fontWeight: TYPOGRAPHY.weights.semibold,
-    color: COLORS.primary,
-  },
-  errorText: {
-    fontSize: TYPOGRAPHY.sizes.xs,
-    color: COLORS.error,
-    marginTop: SPACING.xxs,
-    marginLeft: SPACING.xs,
-  },
-});
+  );
+};
 
 export default PhaseSelector;

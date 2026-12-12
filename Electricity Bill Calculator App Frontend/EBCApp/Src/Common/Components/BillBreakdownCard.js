@@ -1,8 +1,7 @@
-import { View, Text, StyleSheet } from "react-native";
-import { COLORS, SPACING, TYPOGRAPHY } from "../../Theme/colors";
+import { View, Text } from "react-native";
+import { useThemedStyles } from "../../Theme";
 import { formatCurrency } from "../../ReadingsScreen/Utils/formatMonthYear";
 
-// Order + labels for the billBreakDown object keys
 const LINE_ITEMS = [
   { key: "costOfElectricity", label: "Cost of Electricity" },
   { key: "fixedCharges", label: "Fixed Charges" },
@@ -14,12 +13,82 @@ const LINE_ITEMS = [
   { key: "GST", label: "GST" },
 ];
 
-const BillBreakdownCard = ({ breakdown }) => {
+const createStyles = (theme) => {
+  const { colors, spacing, typography } = theme;
+  return {
+    table: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: theme.radius.sm,
+      overflow: "hidden",
+    },
+    tableRounded: {
+      borderRadius: 14,
+    },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingVertical: spacing.sm + 2,
+      paddingHorizontal: spacing.md,
+      backgroundColor: colors.surface,
+    },
+    rowAlt: {
+      backgroundColor: colors.surfaceSoft,
+    },
+    rowDivider: {
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    label: {
+      ...typography.bodySm,
+      color: colors.textMuted,
+    },
+    value: {
+      ...typography.bodySm,
+      fontFamily: theme.fonts.bold,
+      color: colors.text,
+      fontVariant: ["tabular-nums"],
+    },
+    gstRow: {
+      backgroundColor: colors.surfaceDark,
+      borderTopWidth: 1,
+      borderTopColor: colors.primary,
+      borderBottomWidth: 0,
+    },
+    gstRowSurface: {
+      backgroundColor: colors.surfaceSoft,
+    },
+    gstLabel: {
+      ...typography.bodyStrong,
+      color: colors.onDark,
+    },
+    gstLabelSurface: {
+      color: colors.text,
+    },
+    gstValue: {
+      ...typography.bodyStrong,
+      color: colors.primary,
+      fontVariant: ["tabular-nums"],
+    },
+  };
+};
+
+const BillBreakdownCard = ({
+  breakdown,
+  rounded = false,
+  surfaceVariant = "dark",
+}) => {
+  const styles = useThemedStyles(createStyles);
   if (!breakdown) return null;
+  const isSurface = surfaceVariant === "surface";
+  const visibleItems = LINE_ITEMS.filter(
+    (item) => breakdown[item.key] !== undefined && breakdown[item.key] !== null,
+  );
 
   return (
-    <View>
-      {LINE_ITEMS.map((item, idx) => {
+    <View style={[styles.table, rounded && styles.tableRounded]}>
+      {visibleItems.map((item, idx) => {
         const value = breakdown[item.key];
         const isGST = item.key === "GST";
         return (
@@ -27,11 +96,19 @@ const BillBreakdownCard = ({ breakdown }) => {
             key={item.key}
             style={[
               styles.row,
-              idx < LINE_ITEMS.length - 1 && styles.rowDivider,
+              idx % 2 === 1 && !isGST && styles.rowAlt,
+              idx < visibleItems.length - 1 && styles.rowDivider,
               isGST && styles.gstRow,
+              isGST && isSurface && styles.gstRowSurface,
             ]}
           >
-            <Text style={[styles.label, isGST && styles.gstLabel]}>
+            <Text
+              style={[
+                styles.label,
+                isGST && styles.gstLabel,
+                isGST && isSurface && styles.gstLabelSurface,
+              ]}
+            >
               {item.label}
             </Text>
             <Text style={[styles.value, isGST && styles.gstValue]}>
@@ -43,42 +120,5 @@ const BillBreakdownCard = ({ breakdown }) => {
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: SPACING.sm,
-  },
-  rowDivider: {
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  label: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    color: COLORS.textSecondary,
-  },
-  value: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    fontWeight: TYPOGRAPHY.weights.semibold,
-    color: COLORS.textPrimary,
-  },
-  gstRow: {
-    marginTop: SPACING.xs,
-    paddingTop: SPACING.md,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-    borderBottomWidth: 0,
-  },
-  gstLabel: {
-    fontWeight: TYPOGRAPHY.weights.semibold,
-    color: COLORS.textPrimary,
-  },
-  gstValue: {
-    color: COLORS.primary,
-    fontWeight: TYPOGRAPHY.weights.bold,
-  },
-});
 
 export default BillBreakdownCard;

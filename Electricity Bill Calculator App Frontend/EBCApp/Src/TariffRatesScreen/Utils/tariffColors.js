@@ -1,41 +1,35 @@
-import { COLORS } from "../../Theme/colors";
-
 /**
- * Returns the accent + tint colors used for a given tariff category.
+ * Returns theme-aware semantic accents for a given tariff category.
  */
-export const getCategoryColors = (categoryKey) => {
+export const getCategoryColors = (categoryKey, colors) => {
   switch (categoryKey) {
     case "lifeline":
       return {
-        accent: COLORS.info,
-        tint: "#E6F0FF",
-        border: "#A8C6F5",
+        accent: colors.info,
+        tint: colors.infoSurface,
+        border: colors.infoBorder,
         label: "Lifeline",
-        icon: "flash-outline",
       };
     case "protected":
       return {
-        accent: COLORS.success,
-        tint: "#E8F8EE",
-        border: "#A8DCBB",
+        accent: colors.success,
+        tint: colors.successSurface,
+        border: colors.successBorder,
         label: "Protected",
-        icon: "shield-checkmark-outline",
       };
     case "unprotected":
       return {
-        accent: COLORS.warning,
-        tint: "#FFF4E6",
-        border: "#F5C99B",
+        accent: colors.warning,
+        tint: colors.warningSurface,
+        border: colors.warningBorder,
         label: "Unprotected",
-        icon: "alert-circle-outline",
       };
     default:
       return {
-        accent: COLORS.primary,
-        tint: COLORS.primaryFade,
-        border: COLORS.primaryLight,
+        accent: colors.primary,
+        tint: colors.primarySoft,
+        border: colors.primary,
         label: categoryKey,
-        icon: "pricetag-outline",
       };
   }
 };

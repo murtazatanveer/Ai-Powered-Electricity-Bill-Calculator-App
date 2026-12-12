@@ -1,16 +1,87 @@
-import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  StyleSheet,
-} from "react-native";
-import { COLORS, SPACING, TYPOGRAPHY, BORDER_RADIUS } from "../../Theme/colors";
+import { View, Text, ScrollView, Pressable } from "react-native";
+import { useThemedStyles } from "../../Theme";
+import { formatCurrency } from "../../ReadingsScreen/Utils/formatMonthYear";
 
-const BAR_AREA_HEIGHT = 160;
-const MIN_BAR_HEIGHT = 8;
+const BAR_AREA_HEIGHT = 152;
+const MIN_BAR_HEIGHT = 10;
+
+const createStyles = (theme) => {
+  const { colors, spacing, radius, typography } = theme;
+  return {
+    axisCaption: {
+      ...typography.captionSm,
+      color: colors.textMuted,
+      marginBottom: spacing.md,
+    },
+    scrollContent: {
+      paddingRight: spacing.sm,
+      gap: spacing.xs,
+      alignItems: "flex-end",
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      paddingBottom: spacing.sm,
+    },
+    barColumn: {
+      minWidth: 48,
+      paddingHorizontal: 4,
+      paddingVertical: 4,
+      borderRadius: radius.sm,
+      alignItems: "center",
+    },
+    barColumnPressed: {
+      backgroundColor: colors.primarySoft,
+    },
+    valueLabel: {
+      ...typography.captionSm,
+      color: colors.textMuted,
+      marginBottom: 6,
+      fontVariant: ["tabular-nums"],
+    },
+    valueLabelSelected: {
+      color: colors.primary,
+      fontFamily: theme.fonts.bold,
+    },
+    barTrack: {
+      height: BAR_AREA_HEIGHT,
+      width: 28,
+      justifyContent: "flex-end",
+      alignItems: "center",
+    },
+    bar: {
+      width: "100%",
+      borderTopLeftRadius: radius.sm,
+      borderTopRightRadius: radius.sm,
+      borderBottomLeftRadius: 0,
+      borderBottomRightRadius: 0,
+    },
+    barDefault: {
+      backgroundColor: colors.border,
+    },
+    barSelected: {
+      backgroundColor: colors.primary,
+    },
+    monthLabel: {
+      marginTop: spacing.xs,
+      ...typography.captionXs,
+      color: colors.textMuted,
+    },
+    monthLabelSelected: {
+      color: colors.primary,
+    },
+    empty: {
+      paddingVertical: spacing.xxl,
+      alignItems: "center",
+    },
+    emptyText: {
+      ...typography.bodySm,
+      color: colors.textMuted,
+    },
+  };
+};
 
 const UnitsBarChart = ({ data, selectedIndex, onSelect }) => {
+  const styles = useThemedStyles(createStyles);
+
   if (!data || data.length === 0) {
     return (
       <View style={styles.empty}>
@@ -19,20 +90,13 @@ const UnitsBarChart = ({ data, selectedIndex, onSelect }) => {
     );
   }
 
-  // Chronological (oldest → newest) so newest sits on the right
   const ordered = [...data].reverse();
   const reverseIndexMap = ordered.map((_, idx) => ordered.length - 1 - idx);
-  // reverseIndexMap[i] = the original index of the item displayed at position i
-
   const maxUnits = Math.max(...ordered.map((d) => d.units || 0), 1);
 
   return (
     <View>
-      {/* Y-axis caption */}
-      <View style={styles.axisRow}>
-        <Text style={styles.axisLabel}>Units (kWh)</Text>
-        <View style={styles.axisLine} />
-      </View>
+      <Text style={styles.axisCaption}>Units consumed (kWh) · tap a month</Text>
 
       <ScrollView
         horizontal
@@ -42,27 +106,32 @@ const UnitsBarChart = ({ data, selectedIndex, onSelect }) => {
         {ordered.map((item, position) => {
           const originalIndex = reverseIndexMap[position];
           const isSelected = originalIndex === selectedIndex;
-          const ratio = (item.units || 0) / maxUnits;
+          const units = item.units || 0;
+          const ratio = units / maxUnits;
           const barHeight = Math.max(ratio * BAR_AREA_HEIGHT, MIN_BAR_HEIGHT);
+          const monthShort = (item.month || "").split(" ")[0] || "-";
 
           return (
-            <TouchableOpacity
+            <Pressable
               key={`${item.month}-${originalIndex}`}
-              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.month}: ${units} kWh, ${formatCurrency(item.bill)}`}
+              accessibilityState={{ selected: isSelected }}
               onPress={() => onSelect?.(originalIndex)}
-              style={styles.barColumn}
+              style={({ pressed }) => [
+                styles.barColumn,
+                pressed && styles.barColumnPressed,
+              ]}
             >
-              {/* Value label */}
               <Text
                 style={[
                   styles.valueLabel,
                   isSelected && styles.valueLabelSelected,
                 ]}
               >
-                {item.units}
+                {units}
               </Text>
 
-              {/* Bar */}
               <View style={styles.barTrack}>
                 <View
                   style={[
@@ -73,7 +142,6 @@ const UnitsBarChart = ({ data, selectedIndex, onSelect }) => {
                 />
               </View>
 
-              {/* Month label */}
               <Text
                 style={[
                   styles.monthLabel,
@@ -81,110 +149,14 @@ const UnitsBarChart = ({ data, selectedIndex, onSelect }) => {
                 ]}
                 numberOfLines={1}
               >
-                {item.month.split(" ")[0]}
+                {monthShort}
               </Text>
-            </TouchableOpacity>
+            </Pressable>
           );
         })}
       </ScrollView>
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  axisRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: SPACING.sm,
-    gap: SPACING.xs,
-  },
-  axisLabel: {
-    fontSize: TYPOGRAPHY.sizes.xs,
-    color: COLORS.textSecondary,
-    fontWeight: TYPOGRAPHY.weights.medium,
-  },
-  axisLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: COLORS.border,
-  },
-
-  scrollContent: {
-    paddingRight: SPACING.md,
-    gap: SPACING.sm,
-    alignItems: "flex-end",
-  },
-
-  barColumn: {
-    width: 44,
-    alignItems: "center",
-  },
-
-  // ---------- Value label ----------
-  valueLabel: {
-    fontSize: 10,
-    fontWeight: TYPOGRAPHY.weights.semibold,
-    color: COLORS.textLight,
-    marginBottom: 4,
-  },
-  valueLabelSelected: {
-    color: COLORS.primary,
-    fontSize: 11,
-    fontWeight: TYPOGRAPHY.weights.bold,
-  },
-
-  // ---------- Bar track ----------
-  barTrack: {
-    height: BAR_AREA_HEIGHT,
-    width: 26,
-    justifyContent: "flex-end",
-    alignItems: "center",
-  },
-
-  bar: {
-    width: "100%",
-    borderTopLeftRadius: BORDER_RADIUS.sm,
-    borderTopRightRadius: BORDER_RADIUS.sm,
-    borderBottomLeftRadius: 3,
-    borderBottomRightRadius: 3,
-  },
-
-  barDefault: {
-    backgroundColor: COLORS.secondaryLight,
-    borderWidth: 1,
-    borderColor: COLORS.primaryLight,
-    borderBottomWidth: 0,
-  },
-  barSelected: {
-    backgroundColor: COLORS.primary,
-    shadowColor: COLORS.primary,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 4,
-  },
-
-  // ---------- Month label ----------
-  monthLabel: {
-    marginTop: SPACING.xs,
-    fontSize: 10,
-    color: COLORS.textLight,
-    fontWeight: TYPOGRAPHY.weights.medium,
-  },
-  monthLabelSelected: {
-    color: COLORS.primary,
-    fontWeight: TYPOGRAPHY.weights.bold,
-  },
-
-  // ---------- Empty state ----------
-  empty: {
-    paddingVertical: SPACING.xxl,
-    alignItems: "center",
-  },
-  emptyText: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    color: COLORS.textSecondary,
-  },
-});
 
 export default UnitsBarChart;

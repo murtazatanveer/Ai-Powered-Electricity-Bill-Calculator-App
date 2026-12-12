@@ -1,93 +1,168 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   View,
   Text,
-  TouchableOpacity,
-  StyleSheet,
+  Image,
+  Pressable,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  Animated,
   StatusBar,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import {
-  COLORS,
-  SPACING,
-  TYPOGRAPHY,
-  BORDER_RADIUS,
-  SHADOWS,
-} from "../../Theme/colors";
-
-import AuthHeader from "../Components/AuthHeader";
+import { useTheme, useThemedStyles } from "../../Theme";
 import FormInput from "../Components/FormInput";
-import InfoBanner from "../Components/InfoBanner";
+import AuthFeedbackBanner from "../Components/AuthFeedbackBanner";
+import AuthToast from "../Components/AuthToast";
+import SocialAuthRow from "../Components/SocialAuthRow";
 import PrimaryButton from "../../Common/Components/PrimaryButton";
-import ScreenBackground from "../../Common/Components/ScreenBackground";
+import useGoogleSignInFlow from "../Hooks/useGoogleSignInFlow";
 
-import { signInWithEmail, signOutUser } from "../../Config/authService";
+import {
+  signInWithEmail,
+  sendVerificationEmail,
+  signOutUser,
+} from "../../Config/authService";
 import {
   getFriendlyFirebaseError,
   getFirebaseErrorField,
 } from "../../Config/firebaseErrors";
 
+const LOGIN_ART_LIGHT = require("./Login.png");
+const LOGIN_ART_DARK = require("./LoginDark.png");
+
+const createStyles = (theme) => {
+  const { colors, isDark, spacing, typography, fonts } = theme;
+  return {
+    safe: {
+      flex: 1,
+      backgroundColor: colors.canvas,
+    },
+    flex: {
+      flex: 1,
+    },
+    scrollContent: {
+      flexGrow: 1,
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.md,
+      paddingBottom: spacing.xxl,
+      justifyContent: "center",
+    },
+    contentWrap: {
+      width: "100%",
+      maxWidth: 440,
+      alignSelf: "center",
+    },
+    heroSection: {
+      alignItems: "center",
+      marginBottom: spacing.lg,
+    },
+    heroImage: {
+      width: "100%",
+      maxWidth: 260,
+      height: 168,
+      marginBottom: spacing.sm,
+    },
+    title: {
+      ...typography.headingXl,
+      fontSize: 26,
+      lineHeight: 32,
+      color: colors.text,
+      textAlign: "center",
+      marginBottom: 4,
+    },
+    subtitle: {
+      ...typography.bodySm,
+      color: colors.textMuted,
+      textAlign: "center",
+      maxWidth: 300,
+    },
+    formCard: {
+      backgroundColor: isDark ? "#161616" : colors.white,
+      borderRadius: 24,
+      borderWidth: 1,
+      borderColor: isDark ? "#2A2A2A" : "#E5E7EB",
+      paddingHorizontal: spacing.xl,
+      paddingVertical: spacing.xl,
+    },
+    forgotRow: {
+      alignItems: "flex-end",
+      marginTop: -4,
+      marginBottom: spacing.lg,
+    },
+    forgotButton: {
+      paddingVertical: 4,
+    },
+    forgotText: {
+      fontFamily: fonts.bold,
+      fontSize: 13,
+      lineHeight: 18,
+      color: isDark ? colors.primary : colors.primaryPressed,
+    },
+    submitButton: {
+      borderRadius: 16,
+      minHeight: 52,
+    },
+    footer: {
+      flexDirection: "row",
+      justifyContent: "center",
+      alignItems: "center",
+      marginTop: spacing.xl,
+    },
+    footerText: {
+      ...typography.bodySm,
+      color: colors.textMuted,
+    },
+    footerLink: {
+      fontFamily: fonts.bold,
+      fontSize: 14,
+      lineHeight: 20,
+      color: isDark ? colors.primary : colors.primaryPressed,
+    },
+  };
+};
+
 const LoginScreen = ({ navigation }) => {
+  const { theme, colors, isDark } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   // ---------- Form state ----------
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [errors, setErrors] = useState({ email: "", password: "" });
 
-  // ---------- Banner state ----------
-  const [banner, setBanner] = useState({ type: null, message: "" });
+  // ---------- Feedback & toast state ----------
+  const [banner, setBanner] = useState({
+    type: null,
+    message: "",
+    isUnverified: false,
+  });
+  const [isResending, setIsResending] = useState(false);
+  const [toast, setToast] = useState({ visible: false, message: "" });
 
-  // ---------- Animation refs ----------
-  const headerTranslateY = useRef(new Animated.Value(-30)).current;
-  const headerOpacity = useRef(new Animated.Value(0)).current;
-  const formTranslateY = useRef(new Animated.Value(40)).current;
-  const formOpacity = useRef(new Animated.Value(0)).current;
-  const footerOpacity = useRef(new Animated.Value(0)).current;
+  const passwordInputRef = useRef(null);
 
-  useEffect(() => {
-    Animated.sequence([
-      Animated.parallel([
-        Animated.timing(headerTranslateY, {
-          toValue: 0,
-          duration: 450,
-          useNativeDriver: true,
-        }),
-        Animated.timing(headerOpacity, {
-          toValue: 1,
-          duration: 450,
-          useNativeDriver: true,
-        }),
-      ]),
-      Animated.parallel([
-        Animated.timing(formTranslateY, {
-          toValue: 0,
-          duration: 450,
-          useNativeDriver: true,
-        }),
-        Animated.timing(formOpacity, {
-          toValue: 1,
-          duration: 450,
-          useNativeDriver: true,
-        }),
-      ]),
-      Animated.timing(footerOpacity, {
-        toValue: 1,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [
-    headerTranslateY,
-    headerOpacity,
-    formTranslateY,
-    formOpacity,
-    footerOpacity,
-  ]);
+  const handleGoogleError = useCallback((message) => {
+    setBanner({ type: "error", message, isUnverified: false });
+  }, []);
+
+  const handleClearBanner = useCallback(() => {
+    setBanner({ type: null, message: "", isUnverified: false });
+  }, []);
+
+  const { handleGoogleSignIn, isGoogleLoading } = useGoogleSignInFlow({
+    navigation,
+    onError: handleGoogleError,
+    onClearError: handleClearBanner,
+  });
+
+  const isBusy = isLoading || isGoogleLoading || isResending;
+
+  const showComingSoon = (provider) => {
+    setToast({ visible: true, message: `${provider} sign-in is coming soon` });
+  };
 
   // ---------- Validation ----------
   const validateEmail = (value) => {
@@ -99,33 +174,99 @@ const LoginScreen = ({ navigation }) => {
 
   const validatePassword = (value) => {
     if (!value) return "Password is required";
-    if (value.length < 6) return "Password must be at least 6 characters";
     return "";
   };
 
   const handleEmailChange = (value) => {
     setEmail(value);
     if (errors.email) setErrors((prev) => ({ ...prev, email: "" }));
-    if (banner.type) setBanner({ type: null, message: "" });
+    if (banner.type && !banner.isUnverified) {
+      setBanner({ type: null, message: "", isUnverified: false });
+    }
   };
 
   const handlePasswordChange = (value) => {
     setPassword(value);
     if (errors.password) setErrors((prev) => ({ ...prev, password: "" }));
-    if (banner.type) setBanner({ type: null, message: "" });
+    if (banner.type && !banner.isUnverified) {
+      setBanner({ type: null, message: "", isUnverified: false });
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (isBusy) return;
+
+    const emailError = validateEmail(email);
+    const passwordError = validatePassword(password);
+    if (emailError || passwordError) {
+      setErrors({ email: emailError, password: passwordError });
+      return;
+    }
+
+    setIsResending(true);
+    try {
+      const result = await signInWithEmail(email, password);
+      if (!result.success) {
+        setBanner({
+          type: "error",
+          message: getFriendlyFirebaseError(result.error),
+          isUnverified: false,
+        });
+        return;
+      }
+
+      if (result.user.emailVerified) {
+        await signOutUser();
+        setBanner({
+          type: "success",
+          message: "Your email is already verified. Please sign in again.",
+          isUnverified: false,
+        });
+        return;
+      }
+
+      const sendResult = await sendVerificationEmail(result.user);
+      await signOutUser();
+
+      if (sendResult.success) {
+        setBanner({
+          type: "success",
+          message: "Verification email sent! Please check your inbox.",
+          isUnverified: false,
+        });
+      } else {
+        setBanner({
+          type: "error",
+          message:
+            getFriendlyFirebaseError(sendResult.error) ||
+            "Could not resend verification email. Please try again.",
+          isUnverified: false,
+        });
+      }
+    } catch (err) {
+      await signOutUser();
+      setBanner({
+        type: "error",
+        message:
+          getFriendlyFirebaseError(err) ||
+          "Could not resend verification email. Please try again.",
+        isUnverified: false,
+      });
+    } finally {
+      setIsResending(false);
+    }
   };
 
   // ---------- Submit ----------
   const handleLogin = async () => {
+    if (isBusy) return;
+
     const emailError = validateEmail(email);
     const passwordError = validatePassword(password);
 
     if (emailError || passwordError) {
       setErrors({ email: emailError, password: passwordError });
-      setBanner({
-        type: "error",
-        message: "Please complete the highlighted fields to continue.",
-      });
+      setBanner({ type: null, message: "" });
       return;
     }
 
@@ -142,30 +283,32 @@ const LoginScreen = ({ navigation }) => {
 
         if (field) {
           setErrors((prev) => ({ ...prev, [field]: friendly }));
+        } else {
+          setBanner({ type: "error", message: friendly });
         }
-        setBanner({ type: "error", message: friendly });
         return;
       }
 
-      // Block unverified users
       if (!result.user.emailVerified) {
         await signOutUser();
         setBanner({
           type: "error",
           message:
             "Your email is not verified yet. Please check your inbox and click the verification link.",
+          isUnverified: true,
         });
         return;
       }
 
-      // Success → reset stack to BillDataScreen (it checks for bill data and
-      // redirects to Dashboard if the user is already set up)
       if (navigation?.reset) {
-        navigation.reset({ index: 0, routes: [{ name: "BillDataScreen" }] });
+        navigation.reset({
+          index: 0,
+          routes: [{ name: "PaginatedPageSliderScreen" }],
+        });
       } else if (navigation?.replace) {
-        navigation.replace("BillDataScreen");
+        navigation.replace("PaginatedPageSliderScreen");
       } else {
-        navigation?.navigate?.("BillDataScreen");
+        navigation?.navigate?.("PaginatedPageSliderScreen");
       }
     } catch (err) {
       setBanner({
@@ -189,9 +332,10 @@ const LoginScreen = ({ navigation }) => {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
-
-      <ScreenBackground />
+      <StatusBar
+        barStyle={theme.bodyStatusBarStyle}
+        backgroundColor={colors.canvas}
+      />
 
       <KeyboardAvoidingView
         style={styles.flex}
@@ -203,148 +347,128 @@ const LoginScreen = ({ navigation }) => {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.contentWrap}>
-            {/* ---------- Header ---------- */}
-            <Animated.View
-              style={[
-                styles.header,
-                {
-                  opacity: headerOpacity,
-                  transform: [{ translateY: headerTranslateY }],
-                },
-              ]}
-            >
-              <AuthHeader
-                iconName="flash"
-                title="Welcome Back"
-                subtitle="Sign in to calculate, predict, and manage your electricity bills."
+            <View style={styles.heroSection}>
+              <Image
+                source={isDark ? LOGIN_ART_DARK : LOGIN_ART_LIGHT}
+                style={styles.heroImage}
+                resizeMode="contain"
+                accessibilityIgnoresInvertColors
               />
-            </Animated.View>
+              <Text style={styles.title} maxFontSizeMultiplier={1.3}>
+                Welcome Back
+              </Text>
+              <Text style={styles.subtitle} maxFontSizeMultiplier={1.35}>
+                Sign in to calculate, predict, and manage your electricity bills.
+              </Text>
+            </View>
 
-            {/* ---------- Form Card ---------- */}
-            <Animated.View
-              style={[
-                styles.formCard,
-                {
-                  opacity: formOpacity,
-                  transform: [{ translateY: formTranslateY }],
-                },
-              ]}
-            >
-              <InfoBanner
+            <View style={styles.formCard}>
+              <SocialAuthRow
+                dividerLabel="Or sign in with"
+                onApplePress={() => showComingSoon("Apple")}
+                onGooglePress={handleGoogleSignIn}
+                onFacebookPress={() => showComingSoon("Facebook")}
+                isGoogleLoading={isGoogleLoading}
+                disabled={isLoading}
+              />
+
+              <AuthFeedbackBanner
                 type={banner.type}
                 message={banner.message}
-                onHide={() => setBanner({ type: null, message: "" })}
+                onDismiss={banner.isUnverified ? undefined : handleClearBanner}
+                actionLabel={
+                  banner.isUnverified
+                    ? isResending
+                      ? "Sending..."
+                      : "Resend verification email"
+                    : undefined
+                }
+                onAction={
+                  banner.isUnverified ? handleResendVerification : undefined
+                }
+                actionDisabled={isBusy}
               />
 
               <FormInput
+                variant="auth"
                 label="Email"
                 value={email}
                 onChangeText={handleEmailChange}
                 placeholder="you@example.com"
-                iconName="mail-outline"
                 error={errors.email}
                 keyboardType="email-address"
-                editable={!isLoading}
+                textContentType="emailAddress"
+                autoComplete="email"
+                returnKeyType="next"
+                onSubmitEditing={() => passwordInputRef.current?.focus()}
+                editable={!isBusy}
               />
 
               <FormInput
+                variant="auth"
+                inputRef={passwordInputRef}
                 label="Password"
                 value={password}
                 onChangeText={handlePasswordChange}
                 placeholder="Enter your password"
-                iconName="lock-closed-outline"
                 error={errors.password}
                 isPassword
-                editable={!isLoading}
+                textContentType="password"
+                autoComplete="password"
+                returnKeyType="done"
+                onSubmitEditing={handleLogin}
+                editable={!isBusy}
               />
 
-              {/* Forgot Password link */}
               <View style={styles.forgotRow}>
-                <TouchableOpacity
+                <Pressable
                   onPress={handleForgotPassword}
-                  activeOpacity={0.7}
+                  disabled={isBusy}
+                  accessibilityRole="link"
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  style={styles.forgotButton}
                 >
-                  <Text style={styles.forgotText}>Forgot Password?</Text>
-                </TouchableOpacity>
+                  <Text style={styles.forgotText} maxFontSizeMultiplier={1.3}>
+                    Forgot Password?
+                  </Text>
+                </Pressable>
               </View>
 
               <PrimaryButton
                 title="Sign In"
                 onPress={handleLogin}
-                iconName="log-in-outline"
                 loading={isLoading}
+                disabled={isGoogleLoading}
+                style={styles.submitButton}
               />
-            </Animated.View>
+            </View>
 
-            {/* ---------- Footer ---------- */}
-            <Animated.View style={[styles.footer, { opacity: footerOpacity }]}>
-              <Text style={styles.footerText}>Don't have an account? </Text>
-              <TouchableOpacity onPress={handleSignup} activeOpacity={0.7}>
-                <Text style={styles.footerLink}>Sign Up</Text>
-              </TouchableOpacity>
-            </Animated.View>
+            <View style={styles.footer}>
+              <Text style={styles.footerText} maxFontSizeMultiplier={1.3}>
+                Don't have an account?{" "}
+              </Text>
+              <Pressable
+                onPress={handleSignup}
+                disabled={isBusy}
+                accessibilityRole="link"
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
+                <Text style={styles.footerLink} maxFontSizeMultiplier={1.3}>
+                  Sign Up
+                </Text>
+              </Pressable>
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <AuthToast
+        visible={toast.visible}
+        message={toast.message}
+        onHide={() => setToast({ visible: false, message: "" })}
+      />
     </SafeAreaView>
   );
 };
-
-const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  flex: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: SPACING.xl,
-    paddingTop: SPACING.xl,
-    paddingBottom: SPACING.xl,
-    justifyContent: "center",
-  },
-  contentWrap: {
-    width: "100%",
-    maxWidth: 440,
-    alignSelf: "center",
-  },
-  header: {
-    alignItems: "center",
-    marginBottom: SPACING.lg,
-  },
-  formCard: {
-    backgroundColor: COLORS.cardBackground,
-    borderRadius: BORDER_RADIUS.xl,
-    padding: SPACING.xl,
-    ...SHADOWS.medium,
-  },
-  forgotRow: {
-    alignItems: "flex-end",
-    marginTop: SPACING.xxs,
-    marginBottom: SPACING.lg,
-  },
-  forgotText: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    color: COLORS.primary,
-    fontWeight: TYPOGRAPHY.weights.semibold,
-  },
-  footer: {
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    marginTop: SPACING.xl,
-  },
-  footerText: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    color: COLORS.textSecondary,
-  },
-  footerLink: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    color: COLORS.primary,
-    fontWeight: TYPOGRAPHY.weights.bold,
-  },
-});
 
 export default LoginScreen;

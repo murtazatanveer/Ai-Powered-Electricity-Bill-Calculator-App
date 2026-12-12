@@ -6,7 +6,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/splash-icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.ebcapp.app"
@@ -14,7 +14,7 @@
     "android": {
       "package": "com.ebcapp.app",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#000000",
         "foregroundImage": "./assets/splash-icon.png",
         "backgroundImage": "./assets/splash-icon.png",
         "monochromeImage": "./assets/splash-icon.png"

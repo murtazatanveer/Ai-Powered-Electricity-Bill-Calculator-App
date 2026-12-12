@@ -1,78 +1,85 @@
-import { TouchableOpacity, Text, View, StyleSheet } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import {
-  COLORS,
-  SPACING,
-  TYPOGRAPHY,
-  BORDER_RADIUS,
-  SHADOWS,
-} from "../../Theme/colors";
+import { Pressable, Text, View } from "react-native";
+import { useThemedStyles } from "../../Theme";
+
+const createStyles = (theme) => {
+  const { colors, spacing, typography } = theme;
+  return {
+    button: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.xs,
+      minHeight: 40,
+      paddingVertical: spacing.xs,
+      paddingHorizontal: spacing.lg,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    buttonActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    buttonPressed: {
+      borderColor: colors.primary,
+    },
+    label: {
+      ...typography.buttonSm,
+      color: colors.text,
+    },
+    labelActive: {
+      color: colors.onPrimary,
+    },
+    badge: {
+      minWidth: 20,
+      height: 20,
+      paddingHorizontal: 5,
+      borderRadius: 999,
+      backgroundColor: "rgba(255, 255, 255, 0.35)",
+      alignItems: "center",
+      justifyContent: "center",
+      marginLeft: spacing.xxs,
+    },
+    badgeText: {
+      ...typography.captionXs,
+      color: colors.onPrimary,
+      fontVariant: ["tabular-nums"],
+    },
+  };
+};
 
 const FilterButton = ({ onPress, activeCount = 0 }) => {
+  const styles = useThemedStyles(createStyles);
   const isActive = activeCount > 0;
 
   return (
-    <TouchableOpacity
+    <Pressable
       onPress={onPress}
-      activeOpacity={0.85}
-      style={[styles.button, isActive && styles.buttonActive]}
+      accessibilityRole="button"
+      accessibilityLabel={
+        isActive ? `Filters (${activeCount} active)` : "Filters"
+      }
+      style={({ pressed }) => [
+        styles.button,
+        isActive && styles.buttonActive,
+        pressed && !isActive && styles.buttonPressed,
+      ]}
     >
-      <Ionicons
-        name="options-outline"
-        size={18}
-        color={isActive ? COLORS.white : COLORS.primary}
-      />
-      <Text style={[styles.label, isActive && styles.labelActive]}>
+      <Text
+        style={[styles.label, isActive && styles.labelActive]}
+        maxFontSizeMultiplier={1.25}
+      >
         Filters
       </Text>
       {isActive ? (
         <View style={styles.badge}>
-          <Text style={styles.badgeText}>{activeCount}</Text>
+          <Text style={styles.badgeText} maxFontSizeMultiplier={1.2}>
+            {activeCount}
+          </Text>
         </View>
       ) : null}
-    </TouchableOpacity>
+    </Pressable>
   );
 };
-
-const styles = StyleSheet.create({
-  button: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: SPACING.xs,
-    paddingVertical: SPACING.xs,
-    paddingHorizontal: SPACING.md,
-    borderRadius: BORDER_RADIUS.circle,
-    borderWidth: 1.5,
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.white,
-    ...SHADOWS.small,
-  },
-  buttonActive: {
-    backgroundColor: COLORS.primary,
-  },
-  label: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    fontWeight: TYPOGRAPHY.weights.semibold,
-    color: COLORS.primary,
-  },
-  labelActive: {
-    color: COLORS.white,
-  },
-  badge: {
-    minWidth: 20,
-    height: 20,
-    paddingHorizontal: 6,
-    borderRadius: BORDER_RADIUS.circle,
-    backgroundColor: COLORS.white,
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: SPACING.xxs,
-  },
-  badgeText: {
-    fontSize: TYPOGRAPHY.sizes.xs,
-    fontWeight: TYPOGRAPHY.weights.bold,
-    color: COLORS.primary,
-  },
-});
 
 export default FilterButton;

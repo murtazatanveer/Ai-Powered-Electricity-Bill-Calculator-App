@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
-  StyleSheet,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
@@ -12,18 +11,11 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 
-import {
-  COLORS,
-  SPACING,
-  TYPOGRAPHY,
-  BORDER_RADIUS,
-  SHADOWS,
-} from "../../Theme/colors";
-
+import { useTheme, useThemedStyles } from "../../Theme";
 import FormInput from "../Components/FormInput";
 import InfoBanner from "../Components/InfoBanner";
+import CornerSquare from "../../Common/Components/CornerSquare";
 import PrimaryButton from "../../Common/Components/PrimaryButton";
-import ScreenBackground from "../../Common/Components/ScreenBackground";
 import HeaderWithBack from "../../Common/Components/HeaderWithBack";
 
 import { sendResetEmail } from "../../Config/authService";
@@ -34,7 +26,155 @@ import apiClient, {
 } from "../../Config/apiClient";
 import { API_ENDPOINTS } from "../../Config/ApiEndpoint";
 
+const createStyles = (theme) => {
+  const { colors, spacing, radius, typography } = theme;
+  return {
+    safe: {
+      flex: 1,
+      backgroundColor: colors.canvas,
+    },
+    flex: {
+      flex: 1,
+    },
+    scrollContent: {
+      flexGrow: 1,
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.lg,
+      paddingBottom: spacing.xl,
+      justifyContent: "flex-start",
+    },
+    contentWrap: {
+      width: "100%",
+      maxWidth: 440,
+      alignSelf: "center",
+    },
+    formCard: {
+      position: "relative",
+      backgroundColor: colors.surface,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.xl,
+      overflow: "hidden",
+    },
+    submitButton: {
+      marginTop: spacing.xs,
+    },
+    infoBlock: {
+      flexDirection: "row",
+      gap: spacing.md,
+      padding: spacing.md,
+      borderRadius: radius.sm,
+      backgroundColor: colors.surfaceSoft,
+      marginBottom: spacing.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderLeftWidth: 4,
+      borderLeftColor: colors.primary,
+    },
+    infoIconWrap: {
+      width: 38,
+      height: 38,
+      borderRadius: radius.sm,
+      backgroundColor: colors.surfaceDark,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    infoTextWrap: {
+      flex: 1,
+    },
+    infoTitle: {
+      ...typography.cardTitle,
+      fontSize: 15,
+      color: colors.text,
+      marginBottom: 2,
+    },
+    infoText: {
+      ...typography.bodySm,
+      color: colors.textMuted,
+    },
+    stepsWrap: {
+      marginTop: spacing.xl,
+      paddingTop: spacing.lg,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      gap: spacing.sm,
+    },
+    stepsTitle: {
+      ...typography.captionMd,
+      color: colors.text,
+      marginBottom: spacing.xs,
+    },
+    stepRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+    },
+    stepSquare: {
+      width: 6,
+      height: 6,
+      borderRadius: 0,
+      backgroundColor: colors.primary,
+    },
+    stepText: {
+      ...typography.bodySm,
+      color: colors.textMuted,
+      flex: 1,
+    },
+    noteWrap: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: spacing.xs,
+      marginTop: spacing.sm,
+      paddingTop: spacing.md,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    noteText: {
+      flex: 1,
+      ...typography.captionSm,
+      color: colors.textMuted,
+    },
+    successBlock: {
+      alignItems: "center",
+      paddingVertical: spacing.md,
+    },
+    successIconWrap: {
+      width: 64,
+      height: 64,
+      borderRadius: radius.sm,
+      backgroundColor: colors.surfaceDark,
+      borderWidth: 1,
+      borderColor: colors.primary,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: spacing.lg,
+    },
+    successTitle: {
+      ...typography.headingMd,
+      color: colors.text,
+      marginBottom: spacing.xs,
+    },
+    successMessage: {
+      ...typography.bodySm,
+      color: colors.textMuted,
+      textAlign: "center",
+      marginBottom: spacing.xl,
+    },
+    successEmail: {
+      color: colors.primary,
+      fontFamily: theme.fonts.bold,
+    },
+    resendButton: {
+      width: "100%",
+    },
+  };
+};
+
 const ForgotPasswordScreen = ({ navigation }) => {
+  const { theme, colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   // ---------- Form state ----------
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState("");
@@ -46,27 +186,27 @@ const ForgotPasswordScreen = ({ navigation }) => {
 
   // ---------- Animations ----------
   const headerOpacity = useRef(new Animated.Value(0)).current;
-  const formTranslateY = useRef(new Animated.Value(30)).current;
+  const formTranslateY = useRef(new Animated.Value(20)).current;
   const formOpacity = useRef(new Animated.Value(0)).current;
-  const successScale = useRef(new Animated.Value(0.9)).current;
+  const successScale = useRef(new Animated.Value(0.92)).current;
   const successOpacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     Animated.sequence([
       Animated.timing(headerOpacity, {
         toValue: 1,
-        duration: 350,
+        duration: 280,
         useNativeDriver: true,
       }),
       Animated.parallel([
         Animated.timing(formTranslateY, {
           toValue: 0,
-          duration: 400,
+          duration: 320,
           useNativeDriver: true,
         }),
         Animated.timing(formOpacity, {
           toValue: 1,
-          duration: 400,
+          duration: 320,
           useNativeDriver: true,
         }),
       ]),
@@ -89,7 +229,6 @@ const ForgotPasswordScreen = ({ navigation }) => {
 
   // ---------- Submit ----------
   const handleSendReset = async () => {
-    // 1) Local format validation
     const localError = validateEmail(email);
     if (localError) {
       setEmailError(localError);
@@ -102,18 +241,13 @@ const ForgotPasswordScreen = ({ navigation }) => {
     setBanner({ type: null, message: "" });
 
     try {
-      // 2) Public backend check — does this email exist?
       const check = await apiClient.get(
         API_ENDPOINTS.USER.CHECK_EMAIL(email.trim()),
       );
 
-      // Network / server error
       if (check.status === 0) {
         setIsLoading(false);
-        setBanner({
-          type: "error",
-          message: NETWORK_ERROR_MESSAGE,
-        });
+        setBanner({ type: "error", message: NETWORK_ERROR_MESSAGE });
         return;
       }
 
@@ -129,7 +263,6 @@ const ForgotPasswordScreen = ({ navigation }) => {
         return;
       }
 
-      // 404 → no account
       if (check.status === 404) {
         setIsLoading(false);
         setEmailError("No account found with this email");
@@ -143,7 +276,6 @@ const ForgotPasswordScreen = ({ navigation }) => {
         return;
       }
 
-      // Any other non-200
       if (!check.success || check.status !== 200) {
         setIsLoading(false);
         setBanner({
@@ -153,7 +285,6 @@ const ForgotPasswordScreen = ({ navigation }) => {
         return;
       }
 
-      // 3) Email exists — send the reset link via Firebase
       const result = await sendResetEmail(email);
 
       if (!result.success) {
@@ -165,7 +296,6 @@ const ForgotPasswordScreen = ({ navigation }) => {
         return;
       }
 
-      // 4) Success
       setBanner({
         type: "success",
         message:
@@ -173,18 +303,18 @@ const ForgotPasswordScreen = ({ navigation }) => {
       });
       setIsSent(true);
 
-      successScale.setValue(0.9);
+      successScale.setValue(0.92);
       successOpacity.setValue(0);
       Animated.parallel([
         Animated.spring(successScale, {
           toValue: 1,
           useNativeDriver: true,
-          damping: 14,
-          stiffness: 160,
+          damping: 16,
+          stiffness: 180,
         }),
         Animated.timing(successOpacity, {
           toValue: 1,
-          duration: 350,
+          duration: 300,
           useNativeDriver: true,
         }),
       ]).start();
@@ -204,7 +334,7 @@ const ForgotPasswordScreen = ({ navigation }) => {
     setIsSent(false);
     setBanner({ type: null, message: "" });
     successOpacity.setValue(0);
-    successScale.setValue(0.9);
+    successScale.setValue(0.92);
   };
 
   const handleBack = () => {
@@ -214,8 +344,10 @@ const ForgotPasswordScreen = ({ navigation }) => {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
-      <ScreenBackground />
+      <StatusBar
+        barStyle={theme.bodyStatusBarStyle}
+        backgroundColor={colors.canvas}
+      />
 
       <KeyboardAvoidingView
         style={styles.flex}
@@ -227,10 +359,7 @@ const ForgotPasswordScreen = ({ navigation }) => {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.contentWrap}>
-            {/* ---------- Header with back ---------- */}
-            <Animated.View
-              style={[styles.headerWrap, { opacity: headerOpacity }]}
-            >
+            <Animated.View style={{ opacity: headerOpacity }}>
               <HeaderWithBack
                 title="Forgot Password"
                 subtitle="We'll send a reset link to your email."
@@ -238,7 +367,6 @@ const ForgotPasswordScreen = ({ navigation }) => {
               />
             </Animated.View>
 
-            {/* ---------- Form Card ---------- */}
             <Animated.View
               style={[
                 styles.formCard,
@@ -248,6 +376,8 @@ const ForgotPasswordScreen = ({ navigation }) => {
                 },
               ]}
             >
+              <CornerSquare size={12} position="top-left" />
+
               <InfoBanner
                 type={banner.type}
                 message={banner.message}
@@ -256,13 +386,12 @@ const ForgotPasswordScreen = ({ navigation }) => {
 
               {!isSent ? (
                 <>
-                  {/* ---------- Info block ---------- */}
                   <View style={styles.infoBlock}>
                     <View style={styles.infoIconWrap}>
                       <Ionicons
                         name="lock-closed-outline"
-                        size={22}
-                        color={COLORS.primary}
+                        size={20}
+                        color={colors.primary}
                       />
                     </View>
                     <View style={styles.infoTextWrap}>
@@ -270,7 +399,7 @@ const ForgotPasswordScreen = ({ navigation }) => {
                       <Text style={styles.infoText}>
                         Enter the email linked to your account. We'll send you a
                         secure link to choose a new password. Your current
-                        password will stay active until you complete the reset.
+                        password stays active until you complete the reset.
                       </Text>
                     </View>
                   </View>
@@ -296,35 +425,33 @@ const ForgotPasswordScreen = ({ navigation }) => {
                     style={styles.submitButton}
                   />
 
-                  {/* ---------- Steps hint ---------- */}
                   <View style={styles.stepsWrap}>
                     <Text style={styles.stepsTitle}>How it works</Text>
 
                     <View style={styles.stepRow}>
-                      <View style={styles.stepDot} />
+                      <View style={styles.stepSquare} />
                       <Text style={styles.stepText}>
                         Check your inbox for our email
                       </Text>
                     </View>
                     <View style={styles.stepRow}>
-                      <View style={styles.stepDot} />
+                      <View style={styles.stepSquare} />
                       <Text style={styles.stepText}>
                         Tap the link to open the reset page
                       </Text>
                     </View>
                     <View style={styles.stepRow}>
-                      <View style={styles.stepDot} />
+                      <View style={styles.stepSquare} />
                       <Text style={styles.stepText}>
                         Choose a new password and sign in
                       </Text>
                     </View>
 
-                    {/* ---------- Bottom note ---------- */}
                     <View style={styles.noteWrap}>
                       <Ionicons
                         name="information-circle-outline"
                         size={14}
-                        color={COLORS.textLight}
+                        color={colors.textSubtle}
                       />
                       <Text style={styles.noteText}>
                         Didn't get the email? Check your spam folder, or try
@@ -346,8 +473,8 @@ const ForgotPasswordScreen = ({ navigation }) => {
                   <View style={styles.successIconWrap}>
                     <Ionicons
                       name="mail-open-outline"
-                      size={40}
-                      color={COLORS.primary}
+                      size={32}
+                      color={colors.primary}
                     />
                   </View>
 
@@ -376,160 +503,5 @@ const ForgotPasswordScreen = ({ navigation }) => {
     </SafeAreaView>
   );
 };
-
-const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  flex: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: SPACING.xl,
-    paddingTop: SPACING.xl + SPACING.md,
-    paddingBottom: SPACING.xl,
-    justifyContent: "flex-start",
-  },
-  contentWrap: {
-    width: "100%",
-    maxWidth: 440,
-    alignSelf: "center",
-  },
-  headerWrap: {
-    marginBottom: SPACING.lg,
-  },
-  formCard: {
-    backgroundColor: COLORS.cardBackground,
-    borderRadius: BORDER_RADIUS.xl,
-    padding: SPACING.xl,
-    ...SHADOWS.medium,
-  },
-  submitButton: {
-    marginTop: SPACING.xs,
-  },
-
-  // ---------- Info block ----------
-  infoBlock: {
-    flexDirection: "row",
-    gap: SPACING.sm,
-    padding: SPACING.md,
-    borderRadius: BORDER_RADIUS.md,
-    backgroundColor: COLORS.primaryFade,
-    marginBottom: SPACING.lg,
-    borderLeftWidth: 4,
-    borderLeftColor: COLORS.primary,
-  },
-  infoIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: BORDER_RADIUS.md,
-    backgroundColor: COLORS.white,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  infoTextWrap: {
-    flex: 1,
-  },
-  infoTitle: {
-    fontSize: TYPOGRAPHY.sizes.md,
-    fontWeight: TYPOGRAPHY.weights.bold,
-    color: COLORS.primary,
-    marginBottom: 2,
-    letterSpacing: -0.2,
-  },
-  infoText: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    color: COLORS.textSecondary,
-    lineHeight: 19,
-  },
-
-  // ---------- Steps hint ----------
-  stepsWrap: {
-    marginTop: SPACING.xl,
-    paddingTop: SPACING.lg,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-    gap: SPACING.sm,
-  },
-  stepsTitle: {
-    fontSize: TYPOGRAPHY.sizes.xs,
-    fontWeight: TYPOGRAPHY.weights.bold,
-    color: COLORS.textPrimary,
-    letterSpacing: 0.8,
-    textTransform: "uppercase",
-    marginBottom: SPACING.xxs,
-  },
-  stepRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: SPACING.sm,
-  },
-  stepDot: {
-    width: 6,
-    height: 6,
-    borderRadius: BORDER_RADIUS.circle,
-    backgroundColor: COLORS.primary,
-  },
-  stepText: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    color: COLORS.textSecondary,
-    flex: 1,
-  },
-
-  // ---------- Bottom note ----------
-  noteWrap: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: SPACING.xs,
-    marginTop: SPACING.sm,
-    paddingTop: SPACING.sm,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-  },
-  noteText: {
-    flex: 1,
-    fontSize: TYPOGRAPHY.sizes.xs,
-    color: COLORS.textPrimary,
-    lineHeight: 16,
-  },
-
-  // ---------- Success block ----------
-  successBlock: {
-    alignItems: "center",
-    paddingVertical: SPACING.md,
-  },
-  successIconWrap: {
-    width: 84,
-    height: 84,
-    borderRadius: BORDER_RADIUS.circle,
-    backgroundColor: COLORS.primaryFade,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: SPACING.md,
-  },
-  successTitle: {
-    fontSize: TYPOGRAPHY.sizes.xl,
-    fontWeight: TYPOGRAPHY.weights.bold,
-    color: COLORS.textPrimary,
-    letterSpacing: -0.3,
-    marginBottom: SPACING.xs,
-  },
-  successMessage: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    color: COLORS.textSecondary,
-    textAlign: "center",
-    lineHeight: 20,
-    marginBottom: SPACING.lg,
-  },
-  successEmail: {
-    color: COLORS.primary,
-    fontWeight: TYPOGRAPHY.weights.semibold,
-  },
-  resendButton: {
-    width: "100%",
-  },
-});
 
 export default ForgotPasswordScreen;

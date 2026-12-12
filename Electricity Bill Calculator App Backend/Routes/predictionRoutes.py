@@ -10,7 +10,8 @@ from Models.mlInputModel import ModelInput,ModelInputUpdate
 from Controllers.predictionController import (
     handlePredictBill,
     handleSetModelInput,
-    handleUpdateModelInput
+    handleUpdateModelInput,
+    handleGetModelInputs,
 )
 
 
@@ -48,3 +49,13 @@ async def updateModelInput(
     decoded: dict = Depends(verifyToken),
 ):
     return await handleUpdateModelInput(modelInput, decoded)
+
+
+@router.get(
+    "/get-model-inputs",
+    dependencies=[Depends(rateLimitUid("model_inputs", 10, 30, 60)), Depends(checkBillingCycle)],
+)
+async def getModelInputs(
+    decoded: dict = Depends(verifyToken),
+):
+    return await handleGetModelInputs(decoded)

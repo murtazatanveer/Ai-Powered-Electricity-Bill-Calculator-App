@@ -4,3 +4,7 @@ FirebaseIntro/
 
 # Py Files
 __pycache__/
+
+.serena/
+
+.agents/

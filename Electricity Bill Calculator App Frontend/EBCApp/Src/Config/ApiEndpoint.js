@@ -21,6 +21,9 @@ export const API_ENDPOINTS = {
     BILL_DATA: "/bill-data",
     GET_BILL_DATA: "/bill-data/get-bill-data",
     CALCULATE: "/bill-calculation",
+    METER_READING: "/bill-calculation/meter-reading",
+    MONTH_CYCLE_MANUAL: "/bill-data/months-cycle-data/manual",
+    MONTH_CYCLE_IMAGE: "/bill-data/months-cycle-data/image",
   },
   READINGS: {
     GET_ALL: "/bill-calculation/get-readings",
@@ -32,5 +35,11 @@ export const API_ENDPOINTS = {
   },
   RECOMMENDATION: {
     GET: "/smart-recommendation",
+  },
+  MODEL_INPUT: {
+    PREDICT: "/ml-model",
+    GET: "/ml-model/get-model-inputs",
+    SET: "/ml-model/set-model-input",
+    UPDATE: "/ml-model/update-model-input",
   },
 };

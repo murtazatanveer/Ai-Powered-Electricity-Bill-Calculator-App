@@ -1,31 +1,118 @@
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  Platform,
-} from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { View, Text, Image, Pressable, Platform } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import {
-  COLORS,
-  SPACING,
-  TYPOGRAPHY,
-  BORDER_RADIUS,
-  SHADOWS,
-} from "../../Theme/colors";
+import { useTheme, useThemedStyles } from "../../Theme";
 
-const BillImagePicker = ({ image, onChange, onRemove, error }) => {
+const createStyles = (theme) => {
+  const { colors, spacing, typography } = theme;
+  return {
+    fieldGroup: {
+      marginBottom: 0,
+    },
+    disabledGroup: {
+      opacity: 0.45,
+    },
+    fieldLabel: {
+      ...typography.captionMd,
+      color: colors.text,
+      marginBottom: spacing.xs,
+    },
+    requiredStar: {
+      color: colors.error,
+    },
+    uploadBox: {
+      backgroundColor: colors.surfaceSoft,
+      borderWidth: 1.5,
+      borderColor: colors.primary,
+      borderStyle: "dashed",
+      borderRadius: 16,
+      paddingVertical: spacing.xl,
+      paddingHorizontal: spacing.lg,
+      alignItems: "center",
+      gap: spacing.xs,
+    },
+    uploadBoxError: {
+      borderColor: colors.error,
+      backgroundColor: colors.errorSurface,
+    },
+    uploadBoxPressed: {
+      backgroundColor: colors.primarySoft,
+    },
+    uploadTitle: {
+      ...typography.bodyStrong,
+      color: colors.text,
+    },
+    uploadSubtitle: {
+      ...typography.captionSm,
+      color: colors.textMuted,
+      textAlign: "center",
+    },
+    previewCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      backgroundColor: colors.surfaceSoft,
+      borderWidth: 1.5,
+      borderColor: colors.primary,
+      borderRadius: 16,
+      padding: spacing.md,
+      gap: spacing.md,
+    },
+    previewThumb: {
+      width: 44,
+      height: 44,
+      borderRadius: 10,
+      backgroundColor: colors.surface,
+    },
+    previewInfo: {
+      flex: 1,
+    },
+    previewName: {
+      ...typography.bodyStrong,
+      fontSize: 14,
+      color: colors.text,
+    },
+    previewHint: {
+      ...typography.captionSm,
+      color: colors.primary,
+      marginTop: 2,
+    },
+    removeButton: {
+      paddingHorizontal: spacing.sm + 2,
+      paddingVertical: spacing.xs + 2,
+      borderRadius: 999,
+      backgroundColor: colors.errorSurface,
+    },
+    removeText: {
+      ...typography.captionSm,
+      color: colors.error,
+    },
+    errorText: {
+      ...typography.captionSm,
+      color: colors.error,
+      marginTop: spacing.xs,
+    },
+  };
+};
+
+const BillImagePicker = ({
+  image,
+  onChange,
+  onRemove,
+  error,
+  label = "Bill Image",
+  required = true,
+  disabled = false,
+}) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   const handlePick = async () => {
+    if (disabled) return;
     try {
-      // ---------- Web: no permissions API — just open the picker ----------
-      // ---------- Native: ask for permission first ----------
       if (Platform.OS !== "web") {
         const { status } =
           await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (status !== "granted") {
           onChange?.(null);
-          // Parent's error handling covers this — user can retry
           return;
         }
       }
@@ -43,8 +130,6 @@ const BillImagePicker = ({ image, onChange, onRemove, error }) => {
 
       const asset = result.assets[0];
 
-      // Normalized shape so the screen + future upload logic don't care
-      // about the platform-specific picker response
       onChange?.({
         uri: asset.uri,
         name: asset.fileName || `bill-${Date.now()}.jpg`,
@@ -54,154 +139,81 @@ const BillImagePicker = ({ image, onChange, onRemove, error }) => {
         height: asset.height || null,
       });
     } catch (err) {
-      // Silent — parent will show a banner if needed
       console.warn("[BillImagePicker] pick failed:", err?.message);
     }
   };
 
   return (
-    <View style={styles.fieldGroup}>
-      <Text style={styles.fieldLabel}>
-        Bill Image <Text style={styles.requiredStar}>*</Text>
+    <View style={[styles.fieldGroup, disabled && styles.disabledGroup]}>
+      <Text style={styles.fieldLabel} maxFontSizeMultiplier={1.3}>
+        {label}
+        {required ? <Text style={styles.requiredStar}> *</Text> : null}
       </Text>
 
       {!image ? (
-        <TouchableOpacity
-          style={[styles.uploadBox, error && styles.uploadBoxError]}
+        <Pressable
+          style={({ pressed }) => [
+            styles.uploadBox,
+            error && styles.uploadBoxError,
+            pressed && styles.uploadBoxPressed,
+          ]}
           onPress={handlePick}
-          activeOpacity={0.85}
+          disabled={disabled}
+          accessibilityRole="button"
+          accessibilityState={{ disabled }}
+          accessibilityLabel="Upload a bill image"
         >
-          <View style={styles.uploadIconWrap}>
-            <Ionicons
-              name="cloud-upload-outline"
-              size={28}
-              color={error ? COLORS.error : COLORS.primary}
-            />
-          </View>
-          <Text style={[styles.uploadTitle, error && { color: COLORS.error }]}>
+          <Text
+            style={[styles.uploadTitle, error && { color: colors.error }]}
+            maxFontSizeMultiplier={1.3}
+          >
             Upload a bill image
           </Text>
-          <Text style={styles.uploadSubtitle}>
+          <Text style={styles.uploadSubtitle} maxFontSizeMultiplier={1.3}>
             Tap to select from{" "}
             {Platform.OS === "web" ? "your files" : "gallery"}
           </Text>
-        </TouchableOpacity>
+        </Pressable>
       ) : (
         <View style={styles.previewCard}>
-          <View style={styles.previewIcon}>
-            <Ionicons name="image-outline" size={26} color={COLORS.primary} />
-          </View>
+          <Image
+            source={{ uri: image.uri }}
+            style={styles.previewThumb}
+            resizeMode="cover"
+          />
           <View style={styles.previewInfo}>
-            <Text style={styles.previewName} numberOfLines={1}>
+            <Text
+              style={styles.previewName}
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.3}
+            >
               {image.name}
             </Text>
-            <Text style={styles.previewHint}>Ready to upload</Text>
+            <Text style={styles.previewHint} maxFontSizeMultiplier={1.25}>
+              Ready to upload
+            </Text>
           </View>
-          <TouchableOpacity
+          <Pressable
             onPress={onRemove}
             style={styles.removeButton}
+            accessibilityRole="button"
+            accessibilityLabel="Remove selected bill image"
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            <Ionicons name="close-circle" size={24} color={COLORS.error} />
-          </TouchableOpacity>
+            <Text style={styles.removeText} maxFontSizeMultiplier={1.25}>
+              Remove
+            </Text>
+          </Pressable>
         </View>
       )}
 
-      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      {error ? (
+        <Text style={styles.errorText} maxFontSizeMultiplier={1.3}>
+          {error}
+        </Text>
+      ) : null}
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  fieldGroup: {
-    marginBottom: SPACING.lg,
-  },
-  fieldLabel: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    fontWeight: TYPOGRAPHY.weights.medium,
-    color: COLORS.textSecondary,
-    marginBottom: SPACING.xs,
-    letterSpacing: 0.3,
-  },
-  requiredStar: {
-    color: COLORS.error,
-    fontWeight: TYPOGRAPHY.weights.bold,
-  },
-  uploadBox: {
-    backgroundColor: COLORS.primaryFade,
-    borderWidth: 1.5,
-    borderColor: COLORS.primary,
-    borderStyle: "dashed",
-    borderRadius: BORDER_RADIUS.md,
-    paddingVertical: SPACING.xl,
-    paddingHorizontal: SPACING.md,
-    alignItems: "center",
-    gap: SPACING.xs,
-  },
-  uploadBoxError: {
-    borderColor: COLORS.borderError,
-    backgroundColor: COLORS.white,
-  },
-  uploadIconWrap: {
-    width: 52,
-    height: 52,
-    borderRadius: BORDER_RADIUS.circle,
-    backgroundColor: COLORS.white,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: SPACING.xs,
-    ...SHADOWS.small,
-  },
-  uploadTitle: {
-    fontSize: TYPOGRAPHY.sizes.md,
-    fontWeight: TYPOGRAPHY.weights.semibold,
-    color: COLORS.primary,
-  },
-  uploadSubtitle: {
-    fontSize: TYPOGRAPHY.sizes.xs,
-    color: COLORS.textSecondary,
-    textAlign: "center",
-  },
-  previewCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: COLORS.white,
-    borderWidth: 1.5,
-    borderColor: COLORS.primary,
-    borderRadius: BORDER_RADIUS.md,
-    padding: SPACING.md,
-    gap: SPACING.sm,
-  },
-  previewIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: BORDER_RADIUS.md,
-    backgroundColor: COLORS.primaryFade,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  previewInfo: {
-    flex: 1,
-  },
-  previewName: {
-    fontSize: TYPOGRAPHY.sizes.md,
-    fontWeight: TYPOGRAPHY.weights.semibold,
-    color: COLORS.textPrimary,
-  },
-  previewHint: {
-    fontSize: TYPOGRAPHY.sizes.xs,
-    color: COLORS.textSecondary,
-    marginTop: 2,
-  },
-  removeButton: {
-    padding: SPACING.xxs,
-  },
-  errorText: {
-    fontSize: TYPOGRAPHY.sizes.xs,
-    color: COLORS.error,
-    marginTop: SPACING.xxs,
-    marginLeft: SPACING.xs,
-  },
-});
 
 export default BillImagePicker;

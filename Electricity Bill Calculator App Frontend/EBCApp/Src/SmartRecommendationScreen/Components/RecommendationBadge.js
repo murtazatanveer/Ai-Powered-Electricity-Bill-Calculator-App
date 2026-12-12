@@ -1,68 +1,44 @@
-import { View, Text, StyleSheet } from "react-native";
+import { View, Text } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import {
-  COLORS,
-  SPACING,
-  TYPOGRAPHY,
-  BORDER_RADIUS,
-  SHADOWS,
-} from "../../Theme/colors";
+import { useTheme, useThemedStyles } from "../../Theme";
 
-const RecommendationBadge = ({ label = "Your Recommendation" }) => (
-  <View style={styles.wrap}>
-    {/* Soft glow ring behind the badge */}
-    <View style={styles.glow} />
+const createStyles = (theme) => {
+  const { colors, spacing, radius, typography } = theme;
+  return {
+    wrap: {
+      alignSelf: "flex-start",
+      marginBottom: spacing.md,
+    },
+    badge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+      paddingVertical: 6,
+      paddingHorizontal: spacing.md,
+      borderRadius: radius.sm,
+      backgroundColor: colors.surfaceDark,
+      borderWidth: 1,
+      borderColor: colors.primary,
+    },
+    text: {
+      ...typography.utilityXs,
+      color: colors.primary,
+    },
+  };
+};
 
-    <View style={styles.badge}>
-      <View style={styles.iconCircle}>
-        <Ionicons name="bulb" size={13} color={COLORS.primary} />
+const RecommendationBadge = ({ label = "Your Recommendation" }) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+  return (
+    <View style={styles.wrap}>
+      <View style={styles.badge}>
+        <Ionicons name="bulb" size={13} color={colors.primary} />
+        <Text style={styles.text}>{label}</Text>
       </View>
-      <Text style={styles.text}>{label}</Text>
     </View>
-  </View>
-);
-
-const styles = StyleSheet.create({
-  wrap: {
-    alignSelf: "flex-start",
-    marginBottom: SPACING.md,
-  },
-  glow: {
-    position: "absolute",
-    top: -4,
-    left: -4,
-    right: -4,
-    bottom: -4,
-    borderRadius: BORDER_RADIUS.circle,
-    backgroundColor: COLORS.primaryFade,
-    opacity: 0.8,
-  },
-  badge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingLeft: 6,
-    paddingRight: SPACING.md,
-    paddingVertical: 6,
-    borderRadius: BORDER_RADIUS.circle,
-    backgroundColor: COLORS.primary,
-    ...SHADOWS.medium,
-  },
-  iconCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: BORDER_RADIUS.circle,
-    backgroundColor: COLORS.white,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  text: {
-    fontSize: TYPOGRAPHY.sizes.xs,
-    fontWeight: TYPOGRAPHY.weights.bold,
-    color: COLORS.white,
-    letterSpacing: 0.9,
-    textTransform: "uppercase",
-  },
-});
+  );
+};
 
 export default RecommendationBadge;

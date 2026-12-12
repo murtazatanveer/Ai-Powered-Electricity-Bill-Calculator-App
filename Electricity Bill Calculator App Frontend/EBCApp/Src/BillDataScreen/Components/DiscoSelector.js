@@ -1,33 +1,159 @@
 import { useState } from "react";
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  FlatList,
-} from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import { COLORS, SPACING, TYPOGRAPHY, BORDER_RADIUS } from "../../Theme/colors";
+import { View, Text, Image, Pressable, FlatList } from "react-native";
+import { useThemedStyles } from "../../Theme";
 import BottomSheetModal from "../../Common/Components/BottomSheetModal";
 
-// value → exact string sent to the backend
-// label → what the user sees in the dropdown
 const DISCOS = [
-  { value: "IESCO", label: "IESCO (Islamabad)" },
-  { value: "LESCO", label: "LESCO (Lahore)" },
-  { value: "PESCO", label: "PESCO (Peshawar)" },
-  { value: "GEPCO", label: "GEPCO (Gujranwala)" },
-  { value: "FESCO", label: "FESCO (Faisalabad)" },
-  { value: "MEPCO", label: "MEPCO (Multan)" },
-  { value: "HESCO", label: "HESCO (Hyderabad)" },
-  { value: "SEPCO", label: "SEPCO (Sukkur)" },
-  { value: "QESCO", label: "QESCO (Quetta)" },
-  { value: "K-Electric", label: "K-Electric (Karachi)" },
-  { value: "TESCO", label: "TESCO (Tribal Areas)" },
-  { value: "HAZECO", label: "HAZECO (Hazara)" },
+  {
+    value: "IESCO",
+    label: "IESCO (Islamabad)",
+    image: require("../Islamabad.png"),
+  },
+  {
+    value: "LESCO",
+    label: "LESCO (Lahore)",
+    image: require("../Lahore.png"),
+  },
+  {
+    value: "PESCO",
+    label: "PESCO (Peshawar)",
+    image: require("../Peshawar.png"),
+  },
+  {
+    value: "GEPCO",
+    label: "GEPCO (Gujranwala)",
+    image: require("../Gujranwala.png"),
+  },
+  {
+    value: "FESCO",
+    label: "FESCO (Faisalabad)",
+    image: require("../Faisalabad.png"),
+  },
+  {
+    value: "MEPCO",
+    label: "MEPCO (Multan)",
+    image: require("../Multan.png"),
+  },
+  {
+    value: "HESCO",
+    label: "HESCO (Hyderabad)",
+    image: require("../Hyderabad.png"),
+  },
+  {
+    value: "SEPCO",
+    label: "SEPCO (Sukkur)",
+    image: require("../Sukkur.png"),
+  },
+  {
+    value: "QESCO",
+    label: "QESCO (Quetta)",
+    image: require("../Quetta.png"),
+  },
+  {
+    value: "K-Electric",
+    label: "K-Electric (Karachi)",
+    image: require("../Karachi.png"),
+  },
+  {
+    value: "TESCO",
+    label: "TESCO (Tribal Areas)",
+    image: require("../TribalAreas-25kb.png"),
+  },
+  {
+    value: "HAZECO",
+    label: "HAZECO (Hazara)",
+    image: require("../Abbottabad.png"),
+  },
 ];
 
+const createStyles = (theme) => {
+  const { colors, spacing, typography } = theme;
+  return {
+    fieldGroup: {
+      marginBottom: spacing.lg,
+    },
+    fieldLabel: {
+      ...typography.captionMd,
+      color: colors.text,
+      marginBottom: spacing.xs,
+    },
+    trigger: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      backgroundColor: colors.surfaceSoft,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 14,
+      paddingHorizontal: spacing.md,
+      minHeight: 48,
+      gap: spacing.sm,
+    },
+    triggerSelected: {
+      borderColor: colors.primary,
+      backgroundColor: colors.surface,
+    },
+    triggerError: {
+      borderWidth: 2,
+      borderColor: colors.borderError,
+    },
+    triggerText: {
+      flex: 1,
+      ...typography.bodyMd,
+      color: colors.text,
+    },
+    placeholderText: {
+      color: colors.textSubtle,
+    },
+    triggerAction: {
+      ...typography.captionSm,
+      color: colors.primary,
+    },
+    errorText: {
+      ...typography.captionSm,
+      color: colors.error,
+      marginTop: spacing.xs,
+    },
+    list: {
+      paddingBottom: spacing.md,
+      gap: spacing.sm,
+    },
+    item: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingVertical: spacing.sm + 2,
+      paddingHorizontal: spacing.md,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceSoft,
+      gap: spacing.md,
+    },
+    itemSelected: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    itemText: {
+      flex: 1,
+      ...typography.bodyMd,
+      color: colors.text,
+    },
+    itemTextSelected: {
+      ...typography.bodyStrong,
+      color: colors.onPrimary,
+    },
+    itemImage: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+    },
+  };
+};
+
 const DiscoSelector = ({ value, onChange, error }) => {
+  const styles = useThemedStyles(createStyles);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const handleSelect = (discoValue) => {
@@ -35,34 +161,42 @@ const DiscoSelector = ({ value, onChange, error }) => {
     setTimeout(() => onChange?.(discoValue), 50);
   };
 
-  // Find the label to display for the currently-selected value
   const selectedItem = DISCOS.find((d) => d.value === value);
   const displayLabel = selectedItem ? selectedItem.label : null;
 
   return (
     <View style={styles.fieldGroup}>
-      <Text style={styles.fieldLabel}>Electricity Provider (DISCO)</Text>
+      <Text style={styles.fieldLabel} maxFontSizeMultiplier={1.3}>
+        Electricity Provider (DISCO)
+      </Text>
 
-      <TouchableOpacity
-        style={[styles.trigger, error && styles.triggerError]}
+      <Pressable
+        style={[
+          styles.trigger,
+          value && styles.triggerSelected,
+          error && styles.triggerError,
+        ]}
         onPress={() => setIsModalOpen(true)}
-        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel="Select electricity provider"
       >
-        <Ionicons
-          name="business-outline"
-          size={20}
-          color={
-            error ? COLORS.error : value ? COLORS.primary : COLORS.textLight
-          }
-          style={styles.triggerIcon}
-        />
-        <Text style={[styles.triggerText, !value && styles.placeholderText]}>
+        <Text
+          style={[styles.triggerText, !value && styles.placeholderText]}
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.3}
+        >
           {displayLabel || "Select your DISCO"}
         </Text>
-        <Ionicons name="chevron-down" size={20} color={COLORS.textSecondary} />
-      </TouchableOpacity>
+        <Text style={styles.triggerAction} maxFontSizeMultiplier={1.25}>
+          {value ? "Change" : "Select"}
+        </Text>
+      </Pressable>
 
-      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      {error ? (
+        <Text style={styles.errorText} maxFontSizeMultiplier={1.3}>
+          {error}
+        </Text>
+      ) : null}
 
       <BottomSheetModal
         visible={isModalOpen}
@@ -78,27 +212,29 @@ const DiscoSelector = ({ value, onChange, error }) => {
           renderItem={({ item }) => {
             const isSelected = value === item.value;
             return (
-              <TouchableOpacity
+              <Pressable
                 style={[styles.item, isSelected && styles.itemSelected]}
                 onPress={() => handleSelect(item.value)}
-                activeOpacity={0.7}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: isSelected }}
               >
                 <Text
                   style={[
                     styles.itemText,
                     isSelected && styles.itemTextSelected,
                   ]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.3}
                 >
                   {item.label}
                 </Text>
-                {isSelected ? (
-                  <Ionicons
-                    name="checkmark-circle"
-                    size={20}
-                    color={COLORS.primary}
-                  />
-                ) : null}
-              </TouchableOpacity>
+                <Image
+                  source={item.image}
+                  style={styles.itemImage}
+                  resizeMode="cover"
+                  accessibilityIgnoresInvertColors
+                />
+              </Pressable>
             );
           }}
         />
@@ -106,74 +242,5 @@ const DiscoSelector = ({ value, onChange, error }) => {
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  fieldGroup: {
-    marginBottom: SPACING.lg,
-  },
-  fieldLabel: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    fontWeight: TYPOGRAPHY.weights.medium,
-    color: COLORS.textSecondary,
-    marginBottom: SPACING.xs,
-    letterSpacing: 0.3,
-  },
-  trigger: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: COLORS.inputBackground,
-    borderWidth: 1.5,
-    borderColor: COLORS.border,
-    borderRadius: BORDER_RADIUS.md,
-    paddingHorizontal: SPACING.md,
-    height: 52,
-  },
-  triggerError: {
-    borderColor: COLORS.borderError,
-    backgroundColor: COLORS.white,
-  },
-  triggerIcon: {
-    marginRight: SPACING.sm,
-  },
-  triggerText: {
-    flex: 1,
-    fontSize: TYPOGRAPHY.sizes.md,
-    color: COLORS.textPrimary,
-  },
-  placeholderText: {
-    color: COLORS.textLight,
-  },
-  errorText: {
-    fontSize: TYPOGRAPHY.sizes.xs,
-    color: COLORS.error,
-    marginTop: SPACING.xxs,
-    marginLeft: SPACING.xs,
-  },
-  list: {
-    paddingBottom: SPACING.md,
-    gap: SPACING.xs,
-  },
-  item: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: SPACING.md,
-    paddingHorizontal: SPACING.md,
-    borderRadius: BORDER_RADIUS.md,
-    backgroundColor: COLORS.backgroundLight,
-  },
-  itemSelected: {
-    backgroundColor: COLORS.primaryFade,
-  },
-  itemText: {
-    fontSize: TYPOGRAPHY.sizes.md,
-    color: COLORS.textPrimary,
-    fontWeight: TYPOGRAPHY.weights.medium,
-  },
-  itemTextSelected: {
-    color: COLORS.primary,
-    fontWeight: TYPOGRAPHY.weights.semibold,
-  },
-});
 
 export default DiscoSelector;

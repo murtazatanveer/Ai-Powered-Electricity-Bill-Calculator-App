@@ -9,6 +9,26 @@ export const NETWORK_ERROR_MESSAGE =
 
 let unauthorizedHandler = null;
 let handlingUnauthorized = false;
+let billingCycleHandler = null;
+
+/**
+ * Register a global callback invoked when ANY request returns a 403 that carries
+ * a boolean `oneYearPassed` field (the backend's billing-cycle-expired signal).
+ * The callback receives the normalized result (`result.raw.data.requiredMonths`
+ * holds the missing months when `oneYearPassed` is false).
+ */
+export const registerBillingCycleHandler = (handler) => {
+  billingCycleHandler = typeof handler === "function" ? handler : null;
+};
+
+const notifyBillingCycle = (result) => {
+  if (!billingCycleHandler) return;
+  try {
+    billingCycleHandler(result);
+  } catch {
+    // Navigation failures must never break the original request.
+  }
+};
 
 /**
  * Register a global callback invoked when an authenticated request fails with
@@ -237,7 +257,13 @@ const executeRequest = async ({
     }
 
     const parsed = await parseResponse(response);
-    return normalizeResponse(response, parsed);
+    const normalized = normalizeResponse(response, parsed);
+
+    if (normalized.status === 403 && typeof normalized.oneYearPassed === "boolean") {
+      notifyBillingCycle(normalized);
+    }
+
+    return normalized;
   } catch {
     return networkErrorResult();
   }

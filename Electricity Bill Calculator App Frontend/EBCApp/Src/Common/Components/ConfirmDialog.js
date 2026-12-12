@@ -2,60 +2,139 @@ import { useEffect, useRef } from "react";
 import {
   View,
   Text,
+  Platform,
   StyleSheet,
   Animated,
   Modal,
-  TouchableOpacity,
+  Pressable,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import {
-  COLORS,
-  SPACING,
-  TYPOGRAPHY,
-  BORDER_RADIUS,
-  SHADOWS,
-} from "../../Theme/colors";
+import { BlurView } from "expo-blur";
+import { useTheme, useThemedStyles } from "../../Theme";
+
+const createStyles = (theme) => {
+  const { colors, isDark, spacing, typography } = theme;
+  return {
+    backdrop: {
+      flex: 1,
+      backgroundColor: isDark
+        ? "rgba(0, 0, 0, 0.55)"
+        : "rgba(15, 23, 42, 0.28)",
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: spacing.xl,
+    },
+    card: {
+      width: "100%",
+      maxWidth: 380,
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      padding: spacing.xl,
+      ...Platform.select({
+        ios: {
+          shadowColor: "#000000",
+          shadowOffset: { width: 0, height: 12 },
+          shadowOpacity: isDark ? 0.45 : 0.16,
+          shadowRadius: 24,
+        },
+        android: {
+          elevation: 12,
+        },
+        default: {
+          shadowColor: "#000000",
+          shadowOffset: { width: 0, height: 12 },
+          shadowOpacity: isDark ? 0.45 : 0.16,
+          shadowRadius: 24,
+        },
+      }),
+    },
+    title: {
+      ...typography.headingMd,
+      color: colors.text,
+      marginBottom: spacing.xs,
+    },
+    message: {
+      ...typography.bodySm,
+      color: colors.textMuted,
+    },
+    childrenWrap: {
+      width: "100%",
+      marginTop: spacing.md,
+    },
+    buttonRow: {
+      flexDirection: "row",
+      gap: spacing.sm,
+      marginTop: spacing.xl,
+      width: "100%",
+    },
+    button: {
+      flex: 1,
+      minHeight: 46,
+      borderRadius: 16,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: spacing.md,
+    },
+    cancelButton: {
+      backgroundColor: colors.surfaceSoft,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    cancelButtonPressed: {
+      opacity: 0.8,
+    },
+    cancelText: {
+      ...typography.buttonMd,
+      color: colors.text,
+    },
+    confirmText: {
+      ...typography.buttonMd,
+      color: colors.white,
+    },
+  };
+};
 
 const ConfirmDialog = ({
   visible,
   title = "Are you sure?",
   message = "",
-  icon = "help-circle",
-  iconColor = COLORS.warning,
   confirmLabel = "Confirm",
   cancelLabel = "Cancel",
-  confirmColor = COLORS.error,
+  confirmColor,
   loading = false,
   onConfirm,
   onCancel,
   children,
 }) => {
+  const { colors, isDark } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const resolvedConfirmColor = confirmColor || colors.error;
+
   const backdropOpacity = useRef(new Animated.Value(0)).current;
-  const scaleValue = useRef(new Animated.Value(0.85)).current;
+  const scaleValue = useRef(new Animated.Value(0.92)).current;
   const cardOpacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (visible) {
       backdropOpacity.setValue(0);
-      scaleValue.setValue(0.85);
+      scaleValue.setValue(0.92);
       cardOpacity.setValue(0);
 
       Animated.parallel([
         Animated.timing(backdropOpacity, {
           toValue: 1,
-          duration: 200,
+          duration: 180,
           useNativeDriver: true,
         }),
         Animated.timing(cardOpacity, {
           toValue: 1,
-          duration: 220,
+          duration: 200,
           useNativeDriver: true,
         }),
         Animated.spring(scaleValue, {
           toValue: 1,
           useNativeDriver: true,
-          damping: 14,
-          stiffness: 180,
+          damping: 18,
+          stiffness: 200,
           mass: 0.8,
         }),
       ]).start();
@@ -67,17 +146,17 @@ const ConfirmDialog = ({
     Animated.parallel([
       Animated.timing(backdropOpacity, {
         toValue: 0,
-        duration: 180,
+        duration: 160,
         useNativeDriver: true,
       }),
       Animated.timing(scaleValue, {
-        toValue: 0.9,
-        duration: 180,
+        toValue: 0.94,
+        duration: 160,
         useNativeDriver: true,
       }),
       Animated.timing(cardOpacity, {
         toValue: 0,
-        duration: 180,
+        duration: 160,
         useNativeDriver: true,
       }),
     ]).start(() => onCancel?.());
@@ -92,10 +171,17 @@ const ConfirmDialog = ({
       statusBarTranslucent
     >
       <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]}>
-        <TouchableOpacity
+        <BlurView
+          intensity={isDark ? 45 : 35}
+          tint={isDark ? "dark" : "light"}
+          experimentalBlurMethod="dimezisBlurView"
+          style={StyleSheet.absoluteFillObject}
+        />
+
+        <Pressable
           style={StyleSheet.absoluteFill}
-          activeOpacity={1}
           onPress={handleCancel}
+          accessibilityLabel="Cancel dialog"
         />
 
         <Animated.View
@@ -104,136 +190,59 @@ const ConfirmDialog = ({
             { opacity: cardOpacity, transform: [{ scale: scaleValue }] },
           ]}
         >
-          {/* Icon badge */}
-          <View style={[styles.iconBadge, { backgroundColor: iconColor }]}>
-            <Ionicons name={icon} size={36} color={COLORS.white} />
-          </View>
+          <Text style={styles.title} maxFontSizeMultiplier={1.3}>
+            {title}
+          </Text>
 
-          {/* Title */}
-          <Text style={styles.title}>{title}</Text>
+          {message ? (
+            <Text style={styles.message} maxFontSizeMultiplier={1.35}>
+              {message}
+            </Text>
+          ) : null}
 
-          {/* Message */}
-          {message ? <Text style={styles.message}>{message}</Text> : null}
-
-          {/* Optional children — extra details passed by the caller */}
           {children ? (
             <View style={styles.childrenWrap}>{children}</View>
           ) : null}
 
-          {/* Buttons */}
           <View style={styles.buttonRow}>
-            <TouchableOpacity
+            <Pressable
               onPress={handleCancel}
-              activeOpacity={0.85}
               disabled={loading}
-              style={[styles.button, styles.cancelButton]}
-            >
-              <Text style={styles.cancelText}>{cancelLabel}</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={onConfirm}
-              activeOpacity={0.85}
-              disabled={loading}
-              style={[
+              accessibilityRole="button"
+              style={({ pressed }) => [
                 styles.button,
-                styles.confirmButton,
-                { backgroundColor: confirmColor },
+                styles.cancelButton,
+                pressed && styles.cancelButtonPressed,
+              ]}
+            >
+              <Text style={styles.cancelText} maxFontSizeMultiplier={1.25}>
+                {cancelLabel}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={onConfirm}
+              disabled={loading}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.button,
+                {
+                  backgroundColor: pressed
+                    ? colors.errorDeep
+                    : resolvedConfirmColor,
+                },
                 loading && { opacity: 0.6 },
               ]}
             >
-              <Text style={styles.confirmText}>
-                {loading ? "Deleting…" : confirmLabel}
+              <Text style={styles.confirmText} maxFontSizeMultiplier={1.25}>
+                {loading ? "Deleting..." : confirmLabel}
               </Text>
-            </TouchableOpacity>
+            </Pressable>
           </View>
         </Animated.View>
       </Animated.View>
     </Modal>
   );
 };
-
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: COLORS.overlay,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: SPACING.xl,
-  },
-  card: {
-    width: "100%",
-    maxWidth: 380,
-    backgroundColor: COLORS.white,
-    borderRadius: BORDER_RADIUS.xxl,
-    paddingTop: SPACING.xxl,
-    paddingHorizontal: SPACING.xl,
-    paddingBottom: SPACING.lg,
-    alignItems: "center",
-    ...SHADOWS.large,
-  },
-  iconBadge: {
-    width: 68,
-    height: 68,
-    borderRadius: BORDER_RADIUS.circle,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: SPACING.md,
-    marginTop: -SPACING.xxxl - 2,
-    borderWidth: 4,
-    borderColor: COLORS.white,
-    ...SHADOWS.medium,
-  },
-  title: {
-    fontSize: TYPOGRAPHY.sizes.xl,
-    fontWeight: TYPOGRAPHY.weights.bold,
-    color: COLORS.textPrimary,
-    textAlign: "center",
-    letterSpacing: -0.3,
-    marginBottom: SPACING.xs,
-  },
-  message: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    color: COLORS.textSecondary,
-    textAlign: "center",
-    lineHeight: 20,
-  },
-  childrenWrap: {
-    width: "100%",
-    marginTop: SPACING.md,
-  },
-  buttonRow: {
-    flexDirection: "row",
-    gap: SPACING.sm,
-    marginTop: SPACING.lg,
-    width: "100%",
-  },
-  button: {
-    flex: 1,
-    height: 48,
-    borderRadius: BORDER_RADIUS.md,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  cancelButton: {
-    backgroundColor: COLORS.white,
-    borderWidth: 1.5,
-    borderColor: COLORS.border,
-  },
-  cancelText: {
-    fontSize: TYPOGRAPHY.sizes.md,
-    fontWeight: TYPOGRAPHY.weights.semibold,
-    color: COLORS.textSecondary,
-  },
-  confirmButton: {
-    ...SHADOWS.medium,
-  },
-  confirmText: {
-    fontSize: TYPOGRAPHY.sizes.md,
-    fontWeight: TYPOGRAPHY.weights.bold,
-    color: COLORS.white,
-    letterSpacing: 0.3,
-  },
-});
 
 export default ConfirmDialog;

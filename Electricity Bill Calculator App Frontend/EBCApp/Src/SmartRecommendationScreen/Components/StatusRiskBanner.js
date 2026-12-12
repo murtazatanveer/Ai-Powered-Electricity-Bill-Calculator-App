@@ -1,11 +1,80 @@
-import { View, Text, StyleSheet } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import { COLORS, SPACING, TYPOGRAPHY, BORDER_RADIUS } from "../../Theme/colors";
+import { View, Text } from "react-native";
+import { useTheme, useThemedStyles } from "../../Theme";
 
-const getStatusColor = (status) => {
-  if (status === "Lifeline") return COLORS.success;
-  if (status === "Protected") return COLORS.info;
-  return COLORS.warning;
+const getStatusTone = (status, isDark, colors) => {
+  if (status === "Protected") {
+    return {
+      bg: isDark ? "#132406" : "#F1F9E4",
+      border: isDark ? "#3F6B00" : "#C5E489",
+      text: isDark ? colors.primary : "#2E6300",
+    };
+  }
+  if (status === "Lifeline") {
+    return {
+      bg: isDark ? "#0F1D33" : "#EFF6FF",
+      border: isDark ? "#254E85" : "#BFDBFE",
+      text: isDark ? "#7DB4FF" : "#1D4ED8",
+    };
+  }
+  return {
+    bg: isDark ? "#2A1B0A" : "#FFF7ED",
+    border: isDark ? "#7C450D" : "#FED7AA",
+    text: isDark ? colors.warningBright : "#B45309",
+  };
+};
+
+const createStyles = (theme) => {
+  const { colors, isDark, spacing, typography, fonts } = theme;
+  return {
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: isDark ? "#2A2A2A" : "#E5E7EB",
+      padding: spacing.lg,
+      gap: spacing.md,
+    },
+    title: {
+      ...typography.cardTitle,
+      color: colors.text,
+    },
+    transitionRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+      flexWrap: "wrap",
+    },
+    chip: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+      borderWidth: 1,
+    },
+    chipText: {
+      fontFamily: fonts.bold,
+      fontSize: 12,
+      lineHeight: 16,
+    },
+    arrowText: {
+      fontFamily: fonts.bold,
+      fontSize: 14,
+      color: colors.textMuted,
+    },
+    legendRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      gap: spacing.md,
+    },
+    legendText: {
+      ...typography.captionSm,
+      color: colors.textMuted,
+    },
+    legendBold: {
+      color: colors.text,
+      fontFamily: fonts.bold,
+      fontVariant: ["tabular-nums"],
+    },
+  };
 };
 
 const StatusRiskBanner = ({
@@ -14,136 +83,72 @@ const StatusRiskBanner = ({
   nextThreshold,
   projectedMonthUnits,
 }) => {
-  const currentColor = getStatusColor(currentStatus);
-  const nextColor = getStatusColor(nextStatus);
+  const { colors, isDark } = useTheme();
+  const styles = useThemedStyles(createStyles);
 
-  // Progress: how close is the projected consumption to the threshold
+  const currentTone = getStatusTone(currentStatus, isDark, colors);
+  const nextTone = getStatusTone(nextStatus, isDark, colors);
+
   const threshold = Number(nextThreshold) || 0;
   const projected = Number(projectedMonthUnits) || 0;
-  const ratio = threshold > 0 ? Math.min(projected / threshold, 1.5) : 0;
-  const fillPercent = Math.min(ratio, 1) * 100;
 
   return (
-    <View style={styles.banner}>
-      {/* Row 1: transition arrow */}
-      <View style={styles.headerRow}>
-        <View style={styles.transitionRow}>
-          <View
-            style={[
-              styles.chip,
-              {
-                backgroundColor: `${currentColor}1A`,
-                borderColor: currentColor,
-              },
-            ]}
+    <View style={styles.card}>
+      <Text style={styles.title} maxFontSizeMultiplier={1.3}>
+        Status change impact
+      </Text>
+
+      <View style={styles.transitionRow}>
+        <View
+          style={[
+            styles.chip,
+            {
+              backgroundColor: currentTone.bg,
+              borderColor: currentTone.border,
+            },
+          ]}
+        >
+          <Text
+            style={[styles.chipText, { color: currentTone.text }]}
+            maxFontSizeMultiplier={1.25}
           >
-            <Text style={[styles.chipText, { color: currentColor }]}>
-              {currentStatus}
-            </Text>
-          </View>
-
-          <Ionicons name="arrow-forward" size={16} color={COLORS.textLight} />
-
-          <View
-            style={[
-              styles.chip,
-              { backgroundColor: `${nextColor}1A`, borderColor: nextColor },
-            ]}
-          >
-            <Text style={[styles.chipText, { color: nextColor }]}>
-              {nextStatus}
-            </Text>
-          </View>
+            {currentStatus}
+          </Text>
         </View>
-      </View>
 
-      {/* Row 2: progress bar */}
-      <View style={styles.progressRow}>
-        <View style={styles.progressTrack}>
-          <View
-            style={[
-              styles.progressFill,
-              {
-                width: `${fillPercent}%`,
-                backgroundColor: nextColor,
-              },
-            ]}
-          />
-        </View>
-      </View>
-
-      {/* Row 3: legend */}
-      <View style={styles.legendRow}>
-        <Text style={styles.legendText}>
-          Projected:{" "}
-          <Text style={styles.legendBold}>{Math.round(projected)}</Text> units
+        <Text style={styles.arrowText} maxFontSizeMultiplier={1.2}>
+          →
         </Text>
-        <Text style={styles.legendText}>
-          Threshold: <Text style={styles.legendBold}>{threshold}</Text> units
+
+        <View
+          style={[
+            styles.chip,
+            {
+              backgroundColor: nextTone.bg,
+              borderColor: nextTone.border,
+            },
+          ]}
+        >
+          <Text
+            style={[styles.chipText, { color: nextTone.text }]}
+            maxFontSizeMultiplier={1.25}
+          >
+            {nextStatus}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.legendRow}>
+        <Text style={styles.legendText} maxFontSizeMultiplier={1.3}>
+          Projected{" "}
+          <Text style={styles.legendBold}>{Math.round(projected)} units</Text>
+        </Text>
+        <Text style={styles.legendText} maxFontSizeMultiplier={1.3}>
+          Threshold <Text style={styles.legendBold}>{threshold} units</Text>
         </Text>
       </View>
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  banner: {
-    backgroundColor: "#FFF9F0",
-    borderRadius: BORDER_RADIUS.lg,
-    borderWidth: 1,
-    borderColor: "#F5E0B8",
-    padding: SPACING.md,
-    gap: SPACING.sm,
-  },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  transitionRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: SPACING.xs,
-    flexWrap: "wrap",
-  },
-  chip: {
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: 4,
-    borderRadius: BORDER_RADIUS.circle,
-    borderWidth: 1,
-  },
-  chipText: {
-    fontSize: 10,
-    fontWeight: TYPOGRAPHY.weights.bold,
-    letterSpacing: 0.3,
-    textTransform: "uppercase",
-  },
-  progressRow: {
-    marginVertical: 2,
-  },
-  progressTrack: {
-    height: 8,
-    borderRadius: BORDER_RADIUS.circle,
-    backgroundColor: "#F5E0B8",
-    overflow: "hidden",
-  },
-  progressFill: {
-    height: "100%",
-    borderRadius: BORDER_RADIUS.circle,
-  },
-  legendRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-  },
-  legendText: {
-    fontSize: 10,
-    color: COLORS.textSecondary,
-    fontWeight: TYPOGRAPHY.weights.medium,
-  },
-  legendBold: {
-    color: COLORS.textPrimary,
-    fontWeight: TYPOGRAPHY.weights.bold,
-  },
-});
 
 export default StatusRiskBanner;

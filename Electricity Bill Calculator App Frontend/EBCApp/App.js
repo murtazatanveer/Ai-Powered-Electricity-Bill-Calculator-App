@@ -1,17 +1,34 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
+import { View } from "react-native";
 import {
   NavigationContainer,
+  DefaultTheme,
+  DarkTheme,
   createNavigationContainerRef,
 } from "@react-navigation/native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { useFonts } from "expo-font";
+import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
+import { Inter_700Bold } from "@expo-google-fonts/inter/700Bold";
 
 import Layout from "./Src/Layout/Layout";
-import { registerUnauthorizedHandler } from "./Src/Config/apiClient";
+import { ThemeProvider, useTheme } from "./Src/Theme";
+import {
+  registerUnauthorizedHandler,
+  registerBillingCycleHandler,
+} from "./Src/Config/apiClient";
 import { signOutUser } from "./Src/Config/authService";
 
 const navigationRef = createNavigationContainerRef();
 
-export default function App() {
+function AppShell() {
+  const { colors, isDark } = useTheme();
+  const [fontsLoaded, fontError] = useFonts({
+    Inter_400Regular,
+    Inter_700Bold,
+    Magesta: require("./assets/Magesta.ttf"),
+  });
+
   useEffect(() => {
     registerUnauthorizedHandler(async () => {
       try {
@@ -22,7 +39,7 @@ export default function App() {
       if (navigationRef.isReady()) {
         navigationRef.reset({
           index: 0,
-          routes: [{ name: "LoginScreen" }],
+          routes: [{ name: "WelcomeScreen" }],
         });
       }
     });
@@ -32,11 +49,85 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    registerBillingCycleHandler((result) => {
+      if (!navigationRef.isReady()) return;
+      const current = navigationRef.getCurrentRoute();
+
+      if (result.oneYearPassed) {
+        if (
+          current?.name === "BillDataScreen" &&
+          current.params?.oneYearPassed === true
+        ) {
+          return;
+        }
+        navigationRef.reset({
+          index: 0,
+          routes: [
+            {
+              name: "BillDataScreen",
+              params: { oneYearPassed: true, notice: result.message },
+            },
+          ],
+        });
+        return;
+      }
+
+      if (current?.name === "PastMonthlyCyclesScreen") return;
+      const requiredMonths = result.raw?.data?.requiredMonths;
+      navigationRef.reset({
+        index: 0,
+        routes: [
+          {
+            name: "PastMonthlyCyclesScreen",
+            params: {
+              requiredMonths: Array.isArray(requiredMonths) ? requiredMonths : [],
+              notice: result.message,
+            },
+          },
+        ],
+      });
+    });
+
+    return () => {
+      registerBillingCycleHandler(null);
+    };
+  }, []);
+
+  const navigationTheme = useMemo(() => {
+    const base = isDark ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      dark: isDark,
+      colors: {
+        ...base.colors,
+        primary: colors.primary,
+        background: colors.canvas,
+        card: colors.surface,
+        text: colors.text,
+        border: colors.border,
+        notification: colors.error,
+      },
+    };
+  }, [isDark, colors]);
+
+  if (!fontsLoaded && !fontError) {
+    return <View style={{ flex: 1, backgroundColor: colors.canvas }} />;
+  }
+
+  return (
+    <NavigationContainer ref={navigationRef} theme={navigationTheme}>
+      <Layout />
+    </NavigationContainer>
+  );
+}
+
+export default function App() {
   return (
     <SafeAreaProvider>
-      <NavigationContainer ref={navigationRef}>
-        <Layout />
-      </NavigationContainer>
+      <ThemeProvider>
+        <AppShell />
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }

@@ -1,47 +1,63 @@
-import { View, Text, StyleSheet } from "react-native";
+import { View, Text } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import {
-  COLORS,
-  SPACING,
-  TYPOGRAPHY,
-  BORDER_RADIUS,
-  SHADOWS,
-} from "../../Theme/colors";
+import { useTheme, useThemedStyles } from "../../Theme";
+import CornerSquare from "../../Common/Components/CornerSquare";
 
-const AuthHeader = ({ iconName, title, subtitle }) => (
-  <View style={styles.header}>
-    <View style={styles.badge}>
-      <Ionicons name={iconName} size={24} color={COLORS.white} />
+const createStyles = (theme) => {
+  const { colors, spacing, radius, typography } = theme;
+  return {
+    header: {
+      position: "relative",
+      backgroundColor: colors.surfaceDark,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.borderOnDark,
+      padding: spacing.xl,
+      marginBottom: spacing.lg,
+      overflow: "hidden",
+    },
+    topRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.md,
+      marginBottom: spacing.sm,
+    },
+    badge: {
+      width: 44,
+      height: 44,
+      borderRadius: radius.sm,
+      backgroundColor: colors.primary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    title: {
+      ...typography.headingXl,
+      color: colors.onDark,
+      flex: 1,
+    },
+    subtitle: {
+      ...typography.bodySm,
+      color: colors.onDarkMuted,
+    },
+  };
+};
+
+const AuthHeader = ({ iconName, title, subtitle }) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+  return (
+    <View style={styles.header}>
+      <CornerSquare size={14} position="top-left" />
+      <View style={styles.topRow}>
+        <View style={styles.badge}>
+          <Ionicons name={iconName} size={22} color={colors.onPrimary} />
+        </View>
+        <Text style={styles.title}>{title}</Text>
+      </View>
+      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
     </View>
-    <Text style={styles.title}>{title}</Text>
-    <Text style={styles.subtitle}>{subtitle}</Text>
-  </View>
-);
-
-const styles = StyleSheet.create({
-  header: { alignItems: "center", marginBottom: SPACING.lg },
-  badge: {
-    width: 56,
-    height: 56,
-    borderRadius: BORDER_RADIUS.circle,
-    backgroundColor: COLORS.primary,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: SPACING.md,
-    ...SHADOWS.medium,
-  },
-  title: {
-    fontSize: TYPOGRAPHY.sizes.xxxl,
-    fontWeight: TYPOGRAPHY.weights.bold,
-    color: COLORS.textPrimary,
-    letterSpacing: -0.5,
-  },
-  subtitle: {
-    fontSize: TYPOGRAPHY.sizes.md,
-    color: COLORS.textSecondary,
-    marginTop: SPACING.xxs,
-    textAlign: "center",
-  },
-});
+  );
+};
 
 export default AuthHeader;

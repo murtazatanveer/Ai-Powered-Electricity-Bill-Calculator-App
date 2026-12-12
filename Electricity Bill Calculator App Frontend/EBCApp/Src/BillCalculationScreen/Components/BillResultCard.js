@@ -1,155 +1,197 @@
-import { View, Text, StyleSheet } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
-import {
-  COLORS,
-  SPACING,
-  TYPOGRAPHY,
-  BORDER_RADIUS,
-  SHADOWS,
-} from "../../Theme/colors";
+import { useEffect, useRef, useState } from "react";
+import { View, Text, Animated, Easing, StyleSheet } from "react-native";
+import Svg, { Path } from "react-native-svg";
+import { useTheme, useThemedStyles } from "../../Theme";
 import { formatCurrency } from "../../ReadingsScreen/Utils/formatMonthYear";
-import useCountUp from "../../Common/Hooks/useCountUp";
 
-const getStatusMeta = (status) => {
-  if (status === "Protected")
-    return {
-      color: COLORS.success,
-      bg: "#E8F8EE",
-      border: "#A8DCBB",
-    };
-  if (status === "Lifeline")
-    return {
-      color: COLORS.info,
-      bg: "#E6F0FF",
-      border: "#A8C6F5",
-    };
+const DEFAULT_CARD_HEIGHT = 188;
+const WAVE_HEIGHT = 24;
+
+const createStyles = (theme) => {
+  const { colors, spacing, typography, fonts } = theme;
   return {
-    color: COLORS.warning,
-    bg: "#FFF4E6",
-    border: "#F5C99B",
+    card: {
+      position: "relative",
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      padding: spacing.lg,
+      marginBottom: spacing.lg,
+      overflow: "hidden",
+    },
+    liquidLayer: {
+      position: "absolute",
+      left: 0,
+      right: 0,
+      top: -WAVE_HEIGHT,
+    },
+    waveWrap: {
+      width: "200%",
+      height: WAVE_HEIGHT,
+    },
+    liquidBody: {
+      flex: 1,
+      backgroundColor: colors.primary,
+    },
+    content: {
+      position: "relative",
+      zIndex: 2,
+    },
+    topRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: spacing.sm,
+    },
+    label: {
+      fontFamily: fonts.bold,
+      fontSize: 13,
+      lineHeight: 18,
+      color: "rgba(0, 0, 0, 0.72)",
+    },
+    statusTag: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: 4,
+      borderRadius: 999,
+      backgroundColor: "rgba(255, 255, 255, 0.32)",
+    },
+    statusText: {
+      fontFamily: fonts.bold,
+      fontSize: 11,
+      lineHeight: 15,
+      color: colors.onPrimary,
+    },
+    total: {
+      ...typography.displayXl,
+      fontSize: 38,
+      lineHeight: 46,
+      color: colors.onPrimary,
+      marginVertical: spacing.md,
+      minHeight: 46,
+      fontVariant: ["tabular-nums"],
+    },
+    metaRow: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: spacing.sm,
+    },
+    tag: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: 6,
+      borderRadius: 10,
+      backgroundColor: "rgba(255, 255, 255, 0.32)",
+    },
+    tagText: {
+      ...typography.captionXs,
+      fontFamily: fonts.bold,
+      color: colors.onPrimary,
+    },
   };
 };
 
-const MetaTag = ({ icon, text }) => (
+const MetaTag = ({ text, styles }) => (
   <View style={styles.tag}>
-    <Ionicons name={icon} size={13} color={COLORS.white} />
     <Text style={styles.tagText}>{text}</Text>
   </View>
 );
 
-const BillResultCard = ({ bill }) => {
-  const meta = getStatusMeta(bill.status);
+const BillResultCard = ({ bill, animationKey = 0 }) => {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const [cardHeight, setCardHeight] = useState(DEFAULT_CARD_HEIGHT);
 
-  const animatedTotal = useCountUp(bill.totalBill, 2400);
+  const fillTranslateY = useRef(new Animated.Value(DEFAULT_CARD_HEIGHT)).current;
+  const waveShift = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    fillTranslateY.setValue(DEFAULT_CARD_HEIGHT);
+    Animated.timing(fillTranslateY, {
+      toValue: 0,
+      duration: 3400,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+
+    const waveLoop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(waveShift, {
+          toValue: -60,
+          duration: 3600,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(waveShift, {
+          toValue: 0,
+          duration: 3600,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    waveLoop.start();
+
+    return () => {
+      waveLoop.stop();
+    };
+  }, [animationKey, fillTranslateY, waveShift]);
+
+  const handleLayout = (event) => {
+    const measured = Math.ceil(event.nativeEvent.layout.height);
+    if (measured > 0 && measured !== cardHeight) {
+      setCardHeight(measured);
+    }
+  };
 
   return (
-    <View style={styles.card}>
-      <View style={styles.topRow}>
-        <Text style={styles.label}>Total Bill</Text>
-        <View
-          style={[
-            styles.statusPill,
-            { backgroundColor: meta.bg, borderColor: meta.border },
-          ]}
+    <View style={styles.card} onLayout={handleLayout}>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.liquidLayer,
+          {
+            height: cardHeight + WAVE_HEIGHT + 16,
+            transform: [{ translateY: fillTranslateY }],
+          },
+        ]}
+      >
+        <Animated.View
+          style={[styles.waveWrap, { transform: [{ translateX: waveShift }] }]}
         >
-          <View style={[styles.statusDot, { backgroundColor: meta.color }]} />
-          <Text style={[styles.statusText, { color: meta.color }]}>
-            {bill.status}
-          </Text>
+          <Svg
+            width="100%"
+            height={WAVE_HEIGHT}
+            viewBox="0 0 600 24"
+            preserveAspectRatio="none"
+            style={StyleSheet.absoluteFillObject}
+          >
+            <Path
+              d="M0 12 Q 75 0, 150 12 T 300 12 T 450 12 T 600 12 L 600 24 L 0 24 Z"
+              fill={colors.primary}
+            />
+          </Svg>
+        </Animated.View>
+        <View style={styles.liquidBody} />
+      </Animated.View>
+
+      <View style={styles.content}>
+        <View style={styles.topRow}>
+          <Text style={styles.label}>CALCULATED BILL</Text>
+          <View style={styles.statusTag}>
+            <Text style={styles.statusText}>{bill.status}</Text>
+          </View>
         </View>
-      </View>
 
-      {/* Animated total */}
-      <Text style={styles.total}>{formatCurrency(animatedTotal)}</Text>
+        <Text style={styles.total}>{formatCurrency(bill.totalBill)}</Text>
 
-      <View style={styles.metaRow}>
-        <MetaTag
-          icon="speedometer-outline"
-          text={`${bill.consumedUnits} kWh`}
-        />
-        <MetaTag
-          icon="calendar-outline"
-          text={new Date(bill.createdAt || Date.now()).toLocaleDateString()}
-        />
+        <View style={styles.metaRow}>
+          <MetaTag text={`${bill.consumedUnits} kWh`} styles={styles} />
+          <MetaTag
+            text={new Date(bill.createdAt || Date.now()).toLocaleDateString()}
+            styles={styles}
+          />
+        </View>
       </View>
     </View>
   );
 };
-
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: COLORS.primary,
-    borderRadius: BORDER_RADIUS.lg,
-    padding: SPACING.lg,
-    marginBottom: SPACING.md,
-    ...SHADOWS.medium,
-  },
-  topRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  label: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    color: COLORS.white,
-    opacity: 0.85,
-    letterSpacing: 0.5,
-    textTransform: "uppercase",
-    fontWeight: TYPOGRAPHY.weights.semibold,
-  },
-  statusPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: 5,
-    borderRadius: BORDER_RADIUS.circle,
-    borderWidth: 1.5,
-    ...SHADOWS.small,
-  },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: BORDER_RADIUS.circle,
-  },
-  statusText: {
-    fontSize: 11,
-    fontWeight: TYPOGRAPHY.weights.bold,
-    letterSpacing: 0.3,
-    textTransform: "uppercase",
-  },
-  total: {
-    fontSize: 40,
-    fontWeight: TYPOGRAPHY.weights.bold,
-    color: COLORS.white,
-    marginVertical: SPACING.sm,
-    letterSpacing: -1,
-    // Prevent layout shift while the number ticks up — reserve height
-    minHeight: 48,
-    fontVariant: ["tabular-nums"],
-  },
-  metaRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: SPACING.xs,
-  },
-  tag: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: 5,
-    borderRadius: BORDER_RADIUS.circle,
-    backgroundColor: "rgba(255, 255, 255, 0.18)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.28)",
-  },
-  tagText: {
-    fontSize: TYPOGRAPHY.sizes.xs,
-    color: COLORS.white,
-    fontWeight: TYPOGRAPHY.weights.semibold,
-    letterSpacing: 0.2,
-  },
-});
 
 export default BillResultCard;

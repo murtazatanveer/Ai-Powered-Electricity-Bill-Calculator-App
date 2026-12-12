@@ -1,39 +1,134 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   View,
-  StyleSheet,
+  Text,
+  Image,
+  Platform,
   ScrollView,
-  Animated,
   StatusBar,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { COLORS, SPACING } from "../Theme/colors";
-
-import ScreenHeader from "../Common/Components/ScreenHeader";
-import ScreenBackground from "../Common/Components/ScreenBackground";
+import { useTheme, useThemedStyles } from "../Theme";
+import AppTopBar from "../Common/Components/AppTopBar";
 import InfoBanner from "../Auth/Components/InfoBanner";
-import EmptyState from "../Common/Components/EmptyState";
 
-import CategoryCard from "./Components/CategoryCard";
+import TariffCategoryCarousel from "./Components/TariffCategoryCarousel";
 import TariffRatesSkeleton from "./Components/TariffRatesSkeleton";
 
-import { getCategoryColors } from "./Utils/tariffColors";
 import apiClient, { getDisplayMessage } from "../Config/apiClient";
 import { API_ENDPOINTS } from "../Config/ApiEndpoint";
 
-const TariffRatesScreen = ({ navigation, openDrawer }) => {
-  // ---------- Data state ----------
+const TOP_IMAGE_LIGHT = require("./Top-Image.png");
+const TOP_IMAGE_DARK = require("./Top-Image-dark.png");
+const NEPRA_IMAGE_LIGHT = require("./Nepra.png");
+const NEPRA_IMAGE_DARK = require("./Nepra-dark.png");
+const NOT_FOUND_LIGHT = require("../SmartRecommendationScreen/NotFound.png");
+const NOT_FOUND_DARK = require("../SmartRecommendationScreen/NotFound-dark.png");
+
+const createStyles = (theme) => {
+  const { colors, spacing, typography, fonts } = theme;
+  return {
+    safe: {
+      flex: 1,
+      backgroundColor: colors.canvas,
+    },
+    scrollContent: {
+      flexGrow: 1,
+      paddingBottom: 116,
+    },
+    topHeroWrap: {
+      width: "100%",
+      backgroundColor: colors.canvas,
+      marginTop: 0,
+      marginBottom: spacing.md,
+    },
+    contentWrap: {
+      width: "100%",
+      maxWidth: 560,
+      alignSelf: "center",
+    },
+    bannerWrap: {
+      paddingHorizontal: spacing.lg,
+      marginBottom: spacing.sm,
+    },
+    nepraWrap: {
+      width: "100%",
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.canvas,
+      marginTop: spacing.xs,
+    },
+    sourceBannerWrap: {
+      width: "100%",
+      maxWidth: 560,
+      alignSelf: "center",
+      paddingHorizontal: spacing.lg,
+      marginTop: spacing.sm,
+      marginBottom: spacing.sm,
+    },
+    sourceBanner: {
+      backgroundColor: colors.primary,
+      borderRadius: 16,
+      paddingVertical: spacing.md + 2,
+      paddingHorizontal: spacing.lg,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    sourceBannerText: {
+      fontFamily: Platform.select({
+        ios: "Times New Roman",
+        android: "serif",
+        default: "Times New Roman",
+      }),
+      fontSize: 15,
+      lineHeight: 22,
+      color: "#000000",
+      textAlign: "center",
+    },
+    emptyWrap: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: spacing.xl,
+      paddingTop: spacing.xxl,
+      paddingBottom: spacing.xxl,
+    },
+    emptyImage: {
+      width: 220,
+      height: 180,
+      marginBottom: spacing.lg,
+    },
+    emptyTitle: {
+      ...typography.headingXl,
+      fontSize: 22,
+      lineHeight: 28,
+      color: colors.text,
+      textAlign: "center",
+      marginBottom: spacing.xs,
+    },
+    emptyMessage: {
+      ...typography.bodySm,
+      color: colors.textMuted,
+      textAlign: "center",
+      maxWidth: 300,
+    },
+  };
+};
+
+const TariffRatesScreen = () => {
+  const { theme, colors, isDark } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const { width: windowWidth } = useWindowDimensions();
+  const heroHeight = Math.round(windowWidth * (9 / 16));
+  const nepraWidth = Math.round(windowWidth * 0.55);
+  const nepraHeight = Math.round(nepraWidth * (9 / 16));
+
   const [tariff, setTariff] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
-  // ---------- Entry animations ----------
-  const headerOpacity = useRef(new Animated.Value(0)).current;
-  const headerTranslateY = useRef(new Animated.Value(-30)).current;
-  const contentOpacity = useRef(new Animated.Value(0)).current;
-
-  // ---------- Fetch helper ----------
   const fetchTariff = useCallback(async (activeRef = { current: true }) => {
     setIsLoading(true);
     setLoadError("");
@@ -43,7 +138,6 @@ const TariffRatesScreen = ({ navigation, openDrawer }) => {
 
       if (!activeRef.current) return;
 
-      // ---- Auth errors during logout are expected — ignore silently ----
       if (result.status === 401 || result.status === 422) {
         return;
       }
@@ -66,7 +160,6 @@ const TariffRatesScreen = ({ navigation, openDrawer }) => {
     }
   }, []);
 
-  // ---------- Fetch on mount ----------
   useEffect(() => {
     const activeRef = { current: true };
     fetchTariff(activeRef);
@@ -75,155 +168,110 @@ const TariffRatesScreen = ({ navigation, openDrawer }) => {
     };
   }, [fetchTariff]);
 
-  const handleRetry = useCallback(() => {
-    fetchTariff({ current: true });
-  }, [fetchTariff]);
-
-  // ---------- Entry animation after data lands ----------
-  useEffect(() => {
-    if (!tariff) return;
-
-    Animated.sequence([
-      Animated.parallel([
-        Animated.timing(headerOpacity, {
-          toValue: 1,
-          duration: 350,
-          useNativeDriver: true,
-        }),
-        Animated.timing(headerTranslateY, {
-          toValue: 0,
-          duration: 400,
-          useNativeDriver: true,
-        }),
-      ]),
-      Animated.timing(contentOpacity, {
-        toValue: 1,
-        duration: 400,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [tariff, headerOpacity, headerTranslateY, contentOpacity]);
-
-  // ---------- Loading ----------
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.safe}>
+      <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
         <StatusBar
-          barStyle="dark-content"
-          backgroundColor={COLORS.background}
+          barStyle={theme.bodyStatusBarStyle}
+          backgroundColor={colors.canvas}
         />
-        <ScreenBackground />
+        <AppTopBar />
         <TariffRatesSkeleton />
       </SafeAreaView>
     );
   }
 
-  // ---------- No data ----------
-  if (!tariff) {
+  const categories = tariff
+    ? [
+        { key: "lifeline", slabs: tariff.lifeline || [] },
+        { key: "protected", slabs: tariff.protected || [] },
+        { key: "unprotected", slabs: tariff.unprotected || [] },
+      ].filter((c) => c.slabs.length > 0)
+    : [];
+
+  if (!tariff || categories.length === 0) {
     return (
-      <SafeAreaView style={styles.safe}>
+      <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
         <StatusBar
-          barStyle="dark-content"
-          backgroundColor={COLORS.background}
+          barStyle={theme.bodyStatusBarStyle}
+          backgroundColor={colors.canvas}
         />
-        <ScreenBackground />
-        <View style={styles.container}>
-          <ScreenHeader
-            title="Tariff Rates"
-            subtitle="Latest electricity pricing"
-            onMenuPress={openDrawer}
-          />
-          <EmptyState
-            icon="pricetags-outline"
-            title="No tariff data"
-            message={loadError || "We couldn't load the tariff rates."}
-            actionLabel="Retry"
-            onAction={handleRetry}
-          />
-        </View>
+        <ScrollView contentContainerStyle={styles.scrollContent}>
+          <AppTopBar />
+          <View style={[styles.contentWrap, styles.emptyWrap]}>
+            <Image
+              source={isDark ? NOT_FOUND_DARK : NOT_FOUND_LIGHT}
+              style={styles.emptyImage}
+              resizeMode="contain"
+              accessibilityIgnoresInvertColors
+            />
+            <Text style={styles.emptyTitle} maxFontSizeMultiplier={1.3}>
+              No tariff data
+            </Text>
+            <Text style={styles.emptyMessage} maxFontSizeMultiplier={1.35}>
+              {loadError || "We couldn't load the tariff rates."}
+            </Text>
+          </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }
 
-  // ---------- Build categories ----------
-  const categories = [
-    { key: "lifeline", slabs: tariff.lifeline || [] },
-    { key: "protected", slabs: tariff.protected || [] },
-    { key: "unprotected", slabs: tariff.unprotected || [] },
-  ].filter((c) => c.slabs.length > 0);
-
-  // ---------- Full screen ----------
   return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
-      <ScreenBackground />
+    <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+      <StatusBar
+        barStyle={theme.bodyStatusBarStyle}
+        backgroundColor={colors.canvas}
+      />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
-        <Animated.View
-          style={{
-            opacity: headerOpacity,
-            transform: [{ translateY: headerTranslateY }],
-          }}
-        >
-          <ScreenHeader
-            title="Tariff Rates"
-            subtitle="Latest electricity pricing"
-            onMenuPress={openDrawer}
+        <AppTopBar />
+
+        <View style={styles.topHeroWrap}>
+          <Image
+            source={isDark ? TOP_IMAGE_DARK : TOP_IMAGE_LIGHT}
+            style={{ width: windowWidth, height: heroHeight }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
           />
-        </Animated.View>
+        </View>
 
-        {/* Error banner (non-blocking) */}
-        {loadError ? (
-          <View style={styles.bannerWrap}>
-            <InfoBanner
-              type="error"
-              message={loadError}
-              onHide={() => setLoadError("")}
-            />
-          </View>
-        ) : null}
-
-        {/* Category cards */}
-        <Animated.View style={{ opacity: contentOpacity }}>
-          {categories.map((c) => {
-            const colors = getCategoryColors(c.key);
-            return (
-              <CategoryCard
-                key={c.key}
-                categoryKey={c.key}
-                colors={colors}
-                slabs={c.slabs}
+        <View style={styles.contentWrap}>
+          {loadError ? (
+            <View style={styles.bannerWrap}>
+              <InfoBanner
+                type="error"
+                message={loadError}
+                onHide={() => setLoadError("")}
               />
-            );
-          })}
-        </Animated.View>
+            </View>
+          ) : null}
+
+          <TariffCategoryCarousel categories={categories} />
+        </View>
+
+        <View style={styles.nepraWrap}>
+          <Image
+            source={isDark ? NEPRA_IMAGE_DARK : NEPRA_IMAGE_LIGHT}
+            style={{ width: nepraWidth, height: nepraHeight }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
+        </View>
+
+        <View style={styles.sourceBannerWrap}>
+          <View style={styles.sourceBanner}>
+            <Text style={styles.sourceBannerText} maxFontSizeMultiplier={1.3}>
+              Tariff rates are sourced directly from official NEPRA resources.
+            </Text>
+          </View>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
 };
-
-const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  container: {
-    flex: 1,
-    paddingHorizontal: SPACING.xl,
-    paddingTop: SPACING.xl,
-  },
-  scrollContent: {
-    paddingHorizontal: SPACING.xl,
-    paddingTop: SPACING.xl,
-    paddingBottom: SPACING.xxxl,
-  },
-  bannerWrap: {
-    marginBottom: SPACING.sm,
-  },
-});
 
 export default TariffRatesScreen;

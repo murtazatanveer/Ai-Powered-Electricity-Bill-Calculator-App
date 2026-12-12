@@ -1,13 +1,13 @@
-import { COLORS } from "../../Theme/colors";
-
 /**
- * Picks an icon + color for a suggestion string based on keywords.
- * Safe fallback if nothing matches.
+ * Picks an icon + NVIDIA semantic color for a suggestion string based on keywords.
  */
-export const getRecommendationIcon = (text = "") => {
+export const getRecommendationIcon = (text = "", colors = {}) => {
   const lower = text.toLowerCase();
+  const primary = colors.primary || "#76B900";
+  const info = colors.info || "#0046A4";
+  const warning = colors.warning || "#DF6500";
+  const error = colors.error || "#E52020";
 
-  // Pace / speed
   if (
     lower.includes("pace") ||
     lower.includes("faster") ||
@@ -15,10 +15,9 @@ export const getRecommendationIcon = (text = "") => {
     lower.includes("daily") ||
     lower.includes("per day")
   ) {
-    return { icon: "speedometer-outline", color: COLORS.info };
+    return { icon: "speedometer-outline", color: info };
   }
 
-  // Status change risk
   if (
     lower.includes("status") ||
     lower.includes("protected") ||
@@ -26,10 +25,9 @@ export const getRecommendationIcon = (text = "") => {
     lower.includes("tier") ||
     lower.includes("threshold")
   ) {
-    return { icon: "shield-outline", color: COLORS.warning };
+    return { icon: "shield-outline", color: warning };
   }
 
-  // Money / bill impact
   if (
     lower.includes("bill") ||
     lower.includes("rs") ||
@@ -37,17 +35,16 @@ export const getRecommendationIcon = (text = "") => {
     lower.includes("rupee") ||
     lower.includes("pay")
   ) {
-    return { icon: "cash-outline", color: COLORS.error };
+    return { icon: "cash-outline", color: error };
   }
 
-  // Consumption
   if (
     lower.includes("consume") ||
     lower.includes("usage") ||
     lower.includes("units")
   ) {
-    return { icon: "flash-outline", color: COLORS.primary };
+    return { icon: "flash-outline", color: primary };
   }
 
-  return { icon: "bulb-outline", color: COLORS.primary };
+  return { icon: "bulb-outline", color: primary };
 };

@@ -1,31 +1,24 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
-  TouchableOpacity,
-  StyleSheet,
+  Image,
+  Pressable,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  Animated,
   StatusBar,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 
-import {
-  COLORS,
-  SPACING,
-  TYPOGRAPHY,
-  BORDER_RADIUS,
-  SHADOWS,
-} from "../../Theme/colors";
-
-import AuthHeader from "../Components/AuthHeader";
+import { useTheme, useThemedStyles } from "../../Theme";
 import FormInput from "../Components/FormInput";
-import InfoBanner from "../Components/InfoBanner";
+import AuthFeedbackBanner from "../Components/AuthFeedbackBanner";
+import AuthToast from "../Components/AuthToast";
+import SocialAuthRow from "../Components/SocialAuthRow";
 import PrimaryButton from "../../Common/Components/PrimaryButton";
-import ScreenBackground from "../../Common/Components/ScreenBackground";
+import useGoogleSignInFlow from "../Hooks/useGoogleSignInFlow";
 
 import {
   signUpWithEmail,
@@ -41,12 +34,140 @@ import {
 import apiClient, { getDisplayMessage } from "../../Config/apiClient";
 import { API_ENDPOINTS } from "../../Config/ApiEndpoint";
 
+const SIGNUP_ART_LIGHT = require("./Signup.png");
+const SIGNUP_ART_DARK = require("./SignupDark.png");
+
+const createStyles = (theme) => {
+  const { colors, isDark, spacing, typography, fonts } = theme;
+  return {
+    safe: {
+      flex: 1,
+      backgroundColor: colors.canvas,
+    },
+    flex: {
+      flex: 1,
+    },
+    scrollContent: {
+      flexGrow: 1,
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.md,
+      paddingBottom: spacing.xxl,
+      justifyContent: "center",
+    },
+    contentWrap: {
+      width: "100%",
+      maxWidth: 440,
+      alignSelf: "center",
+    },
+    heroSection: {
+      alignItems: "center",
+      marginBottom: spacing.lg,
+    },
+    heroImage: {
+      width: "100%",
+      maxWidth: 260,
+      height: 162,
+      marginBottom: spacing.sm,
+    },
+    title: {
+      ...typography.headingXl,
+      fontSize: 26,
+      lineHeight: 32,
+      color: colors.text,
+      textAlign: "center",
+      marginBottom: 4,
+    },
+    subtitle: {
+      ...typography.bodySm,
+      color: colors.textMuted,
+      textAlign: "center",
+      maxWidth: 300,
+    },
+    formCard: {
+      backgroundColor: isDark ? "#161616" : colors.white,
+      borderRadius: 24,
+      borderWidth: 1,
+      borderColor: isDark ? "#2A2A2A" : "#E5E7EB",
+      paddingHorizontal: spacing.xl,
+      paddingVertical: spacing.xl,
+    },
+    termsRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      marginTop: spacing.xs,
+      marginBottom: spacing.md,
+    },
+    checkbox: {
+      width: 22,
+      height: 22,
+      borderRadius: 6,
+      borderWidth: 1.5,
+      borderColor: isDark ? "#4A4A4A" : "#CBD5E1",
+      backgroundColor: isDark ? "#121212" : colors.white,
+      alignItems: "center",
+      justifyContent: "center",
+      marginRight: spacing.sm + 2,
+      marginTop: 1,
+    },
+    checkboxChecked: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    checkboxError: {
+      borderColor: colors.borderError,
+    },
+    termsText: {
+      flex: 1,
+      ...typography.bodySm,
+      fontSize: 13,
+      lineHeight: 20,
+      color: colors.textMuted,
+    },
+    termsLink: {
+      color: isDark ? colors.primary : colors.primaryPressed,
+      fontFamily: fonts.bold,
+    },
+    errorText: {
+      fontFamily: fonts.regular,
+      fontSize: 12,
+      lineHeight: 17,
+      color: isDark ? "#FCA5A5" : "#C81E1E",
+      marginTop: -6,
+      marginBottom: spacing.md,
+      paddingHorizontal: 2,
+    },
+    submitButton: {
+      marginTop: spacing.xs,
+      borderRadius: 16,
+      minHeight: 52,
+    },
+    footer: {
+      flexDirection: "row",
+      justifyContent: "center",
+      alignItems: "center",
+      marginTop: spacing.xl,
+    },
+    footerText: {
+      ...typography.bodySm,
+      color: colors.textMuted,
+    },
+    footerLink: {
+      fontFamily: fonts.bold,
+      fontSize: 14,
+      lineHeight: 20,
+      color: isDark ? colors.primary : colors.primaryPressed,
+    },
+  };
+};
+
 const SignUpScreen = ({ navigation }) => {
+  const { theme, colors, isDark } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
   // ---------- Form state ----------
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
   const [agreeToTerms, setAgreeToTerms] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -54,13 +175,16 @@ const SignUpScreen = ({ navigation }) => {
     fullName: "",
     email: "",
     password: "",
-    confirmPassword: "",
     terms: "",
   });
 
-  // ---------- Banner state ----------
+  // ---------- Feedback & toast state ----------
   const [banner, setBanner] = useState({ type: null, message: "" });
+  const [toast, setToast] = useState({ visible: false, message: "" });
+
   const redirectTimerRef = useRef(null);
+  const emailInputRef = useRef(null);
+  const passwordInputRef = useRef(null);
 
   useEffect(() => {
     return () => {
@@ -70,52 +194,25 @@ const SignUpScreen = ({ navigation }) => {
     };
   }, []);
 
-  // ---------- Animation refs ----------
-  const headerTranslateY = useRef(new Animated.Value(-30)).current;
-  const headerOpacity = useRef(new Animated.Value(0)).current;
-  const formTranslateY = useRef(new Animated.Value(40)).current;
-  const formOpacity = useRef(new Animated.Value(0)).current;
-  const footerOpacity = useRef(new Animated.Value(0)).current;
+  const handleGoogleError = useCallback((message) => {
+    setBanner({ type: "error", message });
+  }, []);
 
-  useEffect(() => {
-    Animated.sequence([
-      Animated.parallel([
-        Animated.timing(headerTranslateY, {
-          toValue: 0,
-          duration: 450,
-          useNativeDriver: true,
-        }),
-        Animated.timing(headerOpacity, {
-          toValue: 1,
-          duration: 450,
-          useNativeDriver: true,
-        }),
-      ]),
-      Animated.parallel([
-        Animated.timing(formTranslateY, {
-          toValue: 0,
-          duration: 450,
-          useNativeDriver: true,
-        }),
-        Animated.timing(formOpacity, {
-          toValue: 1,
-          duration: 450,
-          useNativeDriver: true,
-        }),
-      ]),
-      Animated.timing(footerOpacity, {
-        toValue: 1,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [
-    headerTranslateY,
-    headerOpacity,
-    formTranslateY,
-    formOpacity,
-    footerOpacity,
-  ]);
+  const handleClearBanner = useCallback(() => {
+    setBanner({ type: null, message: "" });
+  }, []);
+
+  const { handleGoogleSignIn, isGoogleLoading } = useGoogleSignInFlow({
+    navigation,
+    onError: handleGoogleError,
+    onClearError: handleClearBanner,
+  });
+
+  const isBusy = isLoading || isGoogleLoading;
+
+  const showComingSoon = (provider) => {
+    setToast({ visible: true, message: `${provider} sign-in is coming soon` });
+  };
 
   // ---------- Password strength ----------
   const getPasswordStrength = (value) => {
@@ -125,10 +222,10 @@ const SignUpScreen = ({ navigation }) => {
     if (/[0-9]/.test(value)) score++;
     if (/[^A-Za-z0-9]/.test(value)) score++;
 
-    if (score <= 1) return { label: "Weak", level: 1, color: COLORS.error };
-    if (score === 2) return { label: "Fair", level: 2, color: COLORS.warning };
-    if (score === 3) return { label: "Good", level: 3, color: COLORS.info };
-    return { label: "Strong", level: 4, color: COLORS.success };
+    if (score <= 1) return { label: "Weak", level: 1, color: colors.error };
+    if (score === 2) return { label: "Fair", level: 2, color: colors.warning };
+    if (score === 3) return { label: "Good", level: 3, color: colors.info };
+    return { label: "Strong", level: 4, color: colors.primary };
   };
 
   const passwordStrength = password ? getPasswordStrength(password) : null;
@@ -158,12 +255,6 @@ const SignUpScreen = ({ navigation }) => {
     return "";
   };
 
-  const validateConfirmPassword = (value, original) => {
-    if (!value) return "Please confirm your password";
-    if (value !== original) return "Passwords do not match";
-    return "";
-  };
-
   // ---------- Field change handlers ----------
   const clearFieldError = (field) => {
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: "" }));
@@ -183,12 +274,6 @@ const SignUpScreen = ({ navigation }) => {
   const handlePasswordChange = (value) => {
     setPassword(value);
     clearFieldError("password");
-    if (confirmPassword) clearFieldError("confirmPassword");
-  };
-
-  const handleConfirmChange = (value) => {
-    setConfirmPassword(value);
-    clearFieldError("confirmPassword");
   };
 
   const handleTermsToggle = () => {
@@ -198,48 +283,35 @@ const SignUpScreen = ({ navigation }) => {
 
   // ---------- Submit ----------
   const handleSignUp = async () => {
-    // ---- 1) Local field validation ----
+    if (isBusy) return;
+
     const nameError = validateFullName(fullName);
     const emailError = validateEmail(email);
     const passwordError = validatePassword(password);
-    const confirmError = validateConfirmPassword(confirmPassword, password);
     const termsError = agreeToTerms
       ? ""
       : "You must accept the Terms to continue";
 
-    if (
-      nameError ||
-      emailError ||
-      passwordError ||
-      confirmError ||
-      termsError
-    ) {
+    if (nameError || emailError || passwordError || termsError) {
       setErrors({
         fullName: nameError,
         email: emailError,
         password: passwordError,
-        confirmPassword: confirmError,
         terms: termsError,
       });
-      setBanner({
-        type: "error",
-        message: "Please fix the highlighted fields.",
-      });
+      setBanner({ type: null, message: "" });
       return;
     }
 
-    // ---- 2) Clear previous state ----
     setErrors({
       fullName: "",
       email: "",
       password: "",
-      confirmPassword: "",
       terms: "",
     });
     setIsLoading(true);
     setBanner({ type: null, message: "" });
 
-    // ---- 3) Firebase signup ----
     let firebaseResult;
     try {
       firebaseResult = await signUpWithEmail(email, password, fullName);
@@ -254,25 +326,23 @@ const SignUpScreen = ({ navigation }) => {
       return;
     }
 
-    // ---- 3a) Firebase error ----
     if (!firebaseResult.success) {
       const friendly = getFriendlyFirebaseError(firebaseResult.error);
       const field = getFirebaseErrorField(firebaseResult.error);
 
       if (field) {
         setErrors((prev) => ({ ...prev, [field]: friendly }));
+      } else {
+        setBanner({ type: "error", message: friendly });
       }
-      setBanner({ type: "error", message: friendly });
       setIsLoading(false);
       return;
     }
 
-    // ---- 4) Call FastAPI to save user record ----
     const apiResult = await apiClient.post(API_ENDPOINTS.USER.ADD_CREDENTIALS, {
       fullName: fullName.trim(),
     });
 
-    // ---- 4a) API error — roll back orphaned Firebase user & sign out ----
     if (!apiResult.success) {
       if (apiResult.status !== 409) {
         await deleteAuthUser(firebaseResult.user);
@@ -297,7 +367,6 @@ const SignUpScreen = ({ navigation }) => {
       return;
     }
 
-    // ---- 4b) API success — send verification email & sign out unverified session ----
     await sendVerificationEmail(firebaseResult.user);
     await signOutUser();
     setIsLoading(false);
@@ -308,9 +377,12 @@ const SignUpScreen = ({ navigation }) => {
         "Account created! A verification email has been sent. Please check your inbox.",
     });
 
+    if (redirectTimerRef.current) {
+      clearTimeout(redirectTimerRef.current);
+    }
     redirectTimerRef.current = setTimeout(() => {
       navigation?.navigate("LoginScreen");
-    }, 3500);
+    }, 45000);
   };
 
   const handleLoginRedirect = () => {
@@ -323,9 +395,10 @@ const SignUpScreen = ({ navigation }) => {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
-
-      <ScreenBackground />
+      <StatusBar
+        barStyle={theme.bodyStatusBarStyle}
+        backgroundColor={colors.canvas}
+      />
 
       <KeyboardAvoidingView
         style={styles.flex}
@@ -337,223 +410,159 @@ const SignUpScreen = ({ navigation }) => {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.contentWrap}>
-            {/* ---------- Header ---------- */}
-            <Animated.View
-              style={[
-                styles.header,
-                {
-                  opacity: headerOpacity,
-                  transform: [{ translateY: headerTranslateY }],
-                },
-              ]}
-            >
-              <AuthHeader
-                iconName="person-add"
-                title="Create Account"
-                subtitle="Join us to calculate, predict, and manage your electricity bills."
+            <View style={styles.heroSection}>
+              <Image
+                source={isDark ? SIGNUP_ART_DARK : SIGNUP_ART_LIGHT}
+                style={styles.heroImage}
+                resizeMode="contain"
+                accessibilityIgnoresInvertColors
               />
-            </Animated.View>
+              <Text style={styles.title} maxFontSizeMultiplier={1.3}>
+                Create Account
+              </Text>
+              <Text style={styles.subtitle} maxFontSizeMultiplier={1.35}>
+                Join us to calculate, predict, and manage your electricity bills.
+              </Text>
+            </View>
 
-            {/* ---------- Form Card ---------- */}
-            <Animated.View
-              style={[
-                styles.formCard,
-                {
-                  opacity: formOpacity,
-                  transform: [{ translateY: formTranslateY }],
-                },
-              ]}
-            >
-              <InfoBanner
+            <View style={styles.formCard}>
+              <SocialAuthRow
+                dividerLabel="Or sign up with"
+                onApplePress={() => showComingSoon("Apple")}
+                onGooglePress={handleGoogleSignIn}
+                onFacebookPress={() => showComingSoon("Facebook")}
+                isGoogleLoading={isGoogleLoading}
+                disabled={isLoading}
+              />
+
+              <AuthFeedbackBanner
                 type={banner.type}
                 message={banner.message}
-                onHide={() => setBanner({ type: null, message: "" })}
+                onDismiss={handleClearBanner}
               />
 
               <FormInput
+                variant="auth"
                 label="Full Name"
                 value={fullName}
                 onChangeText={handleFullNameChange}
                 placeholder="Enter your full name"
-                iconName="person-outline"
                 error={errors.fullName}
                 autoCapitalize="words"
-                editable={!isLoading}
+                textContentType="name"
+                autoComplete="name"
+                returnKeyType="next"
+                onSubmitEditing={() => emailInputRef.current?.focus()}
+                editable={!isBusy}
               />
 
               <FormInput
+                variant="auth"
+                inputRef={emailInputRef}
                 label="Email"
                 value={email}
                 onChangeText={handleEmailChange}
                 placeholder="you@example.com"
-                iconName="mail-outline"
                 error={errors.email}
                 keyboardType="email-address"
-                editable={!isLoading}
+                textContentType="emailAddress"
+                autoComplete="email"
+                returnKeyType="next"
+                onSubmitEditing={() => passwordInputRef.current?.focus()}
+                editable={!isBusy}
               />
 
               <FormInput
+                variant="auth"
+                inputRef={passwordInputRef}
                 label="Password"
                 value={password}
                 onChangeText={handlePasswordChange}
                 placeholder="Create a strong password"
-                iconName="lock-closed-outline"
                 error={errors.password}
                 isPassword
-                editable={!isLoading}
+                textContentType="newPassword"
+                autoComplete="password-new"
+                returnKeyType="done"
+                onSubmitEditing={handleSignUp}
+                editable={!isBusy}
                 strength={passwordStrength}
               />
 
-              <FormInput
-                label="Confirm Password"
-                value={confirmPassword}
-                onChangeText={handleConfirmChange}
-                placeholder="Re-enter your password"
-                iconName="shield-checkmark-outline"
-                error={errors.confirmPassword}
-                isPassword
-                editable={!isLoading}
-              />
-
-              {/* Terms */}
-              <TouchableOpacity
+              <Pressable
                 style={styles.termsRow}
                 onPress={handleTermsToggle}
-                activeOpacity={0.7}
+                disabled={isBusy}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: agreeToTerms, disabled: isBusy }}
+                hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
               >
                 <View
                   style={[
                     styles.checkbox,
                     agreeToTerms && styles.checkboxChecked,
+                    !agreeToTerms && errors.terms && styles.checkboxError,
                   ]}
                 >
                   {agreeToTerms ? (
-                    <Ionicons name="checkmark" size={14} color={COLORS.white} />
+                    <Ionicons
+                      name="checkmark"
+                      size={14}
+                      color={colors.onPrimary}
+                    />
                   ) : null}
                 </View>
-                <Text style={styles.termsText}>
+                <Text style={styles.termsText} maxFontSizeMultiplier={1.35}>
                   I agree to the{" "}
                   <Text style={styles.termsLink}>Terms of Service</Text> and{" "}
                   <Text style={styles.termsLink}>Privacy Policy</Text>
                 </Text>
-              </TouchableOpacity>
+              </Pressable>
               {errors.terms ? (
-                <Text style={styles.errorText}>{errors.terms}</Text>
+                <Text
+                  style={styles.errorText}
+                  accessibilityLiveRegion="polite"
+                  maxFontSizeMultiplier={1.35}
+                >
+                  {errors.terms}
+                </Text>
               ) : null}
 
               <PrimaryButton
                 title="Create Account"
                 onPress={handleSignUp}
-                iconName="person-add-outline"
                 loading={isLoading}
+                disabled={isGoogleLoading}
                 style={styles.submitButton}
               />
-            </Animated.View>
+            </View>
 
-            {/* ---------- Footer ---------- */}
-            <Animated.View style={[styles.footer, { opacity: footerOpacity }]}>
-              <Text style={styles.footerText}>Already have an account? </Text>
-              <TouchableOpacity
+            <View style={styles.footer}>
+              <Text style={styles.footerText} maxFontSizeMultiplier={1.3}>
+                Already have an account?{" "}
+              </Text>
+              <Pressable
                 onPress={handleLoginRedirect}
-                activeOpacity={0.7}
+                disabled={isBusy}
+                accessibilityRole="link"
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
-                <Text style={styles.footerLink}>Sign In</Text>
-              </TouchableOpacity>
-            </Animated.View>
+                <Text style={styles.footerLink} maxFontSizeMultiplier={1.3}>
+                  Sign In
+                </Text>
+              </Pressable>
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <AuthToast
+        visible={toast.visible}
+        message={toast.message}
+        onHide={() => setToast({ visible: false, message: "" })}
+      />
     </SafeAreaView>
   );
 };
-
-const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  flex: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: SPACING.xl,
-    paddingTop: SPACING.xl,
-    paddingBottom: SPACING.xl,
-    justifyContent: "center",
-  },
-  contentWrap: {
-    width: "100%",
-    maxWidth: 440,
-    alignSelf: "center",
-  },
-  header: {
-    alignItems: "center",
-    marginBottom: SPACING.lg,
-  },
-  formCard: {
-    backgroundColor: COLORS.cardBackground,
-    borderRadius: BORDER_RADIUS.xl,
-    padding: SPACING.xl,
-    ...SHADOWS.medium,
-  },
-  termsRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    marginTop: SPACING.xs,
-    marginBottom: SPACING.lg,
-  },
-  checkbox: {
-    width: 20,
-    height: 20,
-    borderRadius: BORDER_RADIUS.sm,
-    borderWidth: 1.5,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.white,
-    alignItems: "center",
-    justifyContent: "center",
-    marginRight: SPACING.xs,
-    marginTop: 2,
-  },
-  checkboxChecked: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  termsText: {
-    flex: 1,
-    fontSize: TYPOGRAPHY.sizes.sm,
-    color: COLORS.textSecondary,
-    lineHeight: 20,
-  },
-  termsLink: {
-    color: COLORS.primary,
-    fontWeight: TYPOGRAPHY.weights.semibold,
-  },
-  errorText: {
-    fontSize: TYPOGRAPHY.sizes.xs,
-    color: COLORS.error,
-    marginTop: SPACING.xxs,
-    marginLeft: SPACING.xs,
-    marginBottom: SPACING.sm,
-  },
-  submitButton: {
-    marginTop: SPACING.xs,
-  },
-  footer: {
-    flexDirection: "row",
-    justifyContent: "center",
-    alignItems: "center",
-    marginTop: SPACING.xl,
-  },
-  footerText: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    color: COLORS.textSecondary,
-  },
-  footerLink: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    color: COLORS.primary,
-    fontWeight: TYPOGRAPHY.weights.bold,
-  },
-});
 
 export default SignUpScreen;

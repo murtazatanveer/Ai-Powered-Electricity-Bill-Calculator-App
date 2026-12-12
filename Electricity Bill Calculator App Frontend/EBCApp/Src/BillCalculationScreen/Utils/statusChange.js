@@ -30,7 +30,7 @@ export const describeStatusChange = (
 
   const message = isDowngrade
     ? `Your electricity status has changed from ${previousStatus} to ${newStatus}. This may affect your tariff rates on future bills.`
-    : `Great news — your electricity status has been upgraded from ${previousStatus} to ${newStatus}. You may benefit from lower tariff rates.`;
+    : `Great news, your electricity status has been upgraded from ${previousStatus} to ${newStatus}. You may benefit from lower tariff rates.`;
 
   return { changed: true, title, message, isDowngrade };
 };

@@ -2,17 +2,81 @@ import { useEffect, useRef } from "react";
 import {
   View,
   Text,
-  TouchableOpacity,
+  Pressable,
   StyleSheet,
   Animated,
   Easing,
   Modal,
 } from "react-native";
-import { COLORS, SPACING, TYPOGRAPHY, BORDER_RADIUS } from "../../Theme/colors";
+import { useThemedStyles } from "../../Theme";
 
 const MODAL_START_OFFSET = 600;
 
+const createStyles = (theme) => {
+  const { colors, spacing, typography, elevation } = theme;
+  return {
+    backdrop: {
+      flex: 1,
+      backgroundColor: colors.overlay,
+      justifyContent: "flex-end",
+    },
+    dismiss: {
+      ...StyleSheet.absoluteFillObject,
+    },
+    sheet: {
+      position: "relative",
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+      paddingHorizontal: spacing.xl,
+      paddingTop: spacing.lg,
+      paddingBottom: spacing.xl,
+      maxHeight: "82%",
+      overflow: "hidden",
+      ...elevation.stickyChrome,
+    },
+    headerRow: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      justifyContent: "space-between",
+      gap: spacing.md,
+      marginBottom: spacing.md,
+    },
+    headerText: {
+      flex: 1,
+    },
+    title: {
+      ...typography.headingMd,
+      color: colors.text,
+    },
+    subtitle: {
+      ...typography.bodySm,
+      color: colors.textMuted,
+      marginTop: 2,
+    },
+    closeBtn: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs + 2,
+      minHeight: 36,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceSoft,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    closeBtnPressed: {
+      borderColor: colors.primary,
+    },
+    closeBtnText: {
+      ...typography.captionSm,
+      color: colors.text,
+    },
+  };
+};
+
 const BottomSheetModal = ({ visible, onClose, title, subtitle, children }) => {
+  const styles = useThemedStyles(createStyles);
   const translateY = useRef(new Animated.Value(MODAL_START_OFFSET)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
 
@@ -24,14 +88,14 @@ const BottomSheetModal = ({ visible, onClose, title, subtitle, children }) => {
       Animated.parallel([
         Animated.timing(backdropOpacity, {
           toValue: 1,
-          duration: 250,
+          duration: 220,
           useNativeDriver: true,
         }),
         Animated.spring(translateY, {
           toValue: 0,
           useNativeDriver: true,
-          damping: 20,
-          stiffness: 140,
+          damping: 22,
+          stiffness: 160,
           mass: 0.9,
         }),
       ]).start();
@@ -42,12 +106,12 @@ const BottomSheetModal = ({ visible, onClose, title, subtitle, children }) => {
     Animated.parallel([
       Animated.timing(backdropOpacity, {
         toValue: 0,
-        duration: 200,
+        duration: 180,
         useNativeDriver: true,
       }),
       Animated.timing(translateY, {
         toValue: MODAL_START_OFFSET,
-        duration: 250,
+        duration: 220,
         useNativeDriver: true,
         easing: Easing.in(Easing.cubic),
       }),
@@ -63,59 +127,45 @@ const BottomSheetModal = ({ visible, onClose, title, subtitle, children }) => {
       statusBarTranslucent
     >
       <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]}>
-        <TouchableOpacity
+        <Pressable
           style={styles.dismiss}
-          activeOpacity={1}
           onPress={handleClose}
+          accessibilityLabel="Close modal backdrop"
         />
         <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
-          <View style={styles.handle} />
-          {title ? <Text style={styles.title}>{title}</Text> : null}
-          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+          <View style={styles.headerRow}>
+            <View style={styles.headerText}>
+              {title ? (
+                <Text style={styles.title} maxFontSizeMultiplier={1.3}>
+                  {title}
+                </Text>
+              ) : null}
+              {subtitle ? (
+                <Text style={styles.subtitle} maxFontSizeMultiplier={1.3}>
+                  {subtitle}
+                </Text>
+              ) : null}
+            </View>
+            <Pressable
+              onPress={handleClose}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              style={({ pressed }) => [
+                styles.closeBtn,
+                pressed && styles.closeBtnPressed,
+              ]}
+            >
+              <Text style={styles.closeBtnText} maxFontSizeMultiplier={1.25}>
+                Close
+              </Text>
+            </Pressable>
+          </View>
           {children}
         </Animated.View>
       </Animated.View>
     </Modal>
   );
 };
-
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: COLORS.overlay,
-    justifyContent: "flex-end",
-  },
-  dismiss: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  sheet: {
-    backgroundColor: COLORS.white,
-    borderTopLeftRadius: BORDER_RADIUS.xxl,
-    borderTopRightRadius: BORDER_RADIUS.xxl,
-    paddingHorizontal: SPACING.xl,
-    paddingTop: SPACING.md,
-    paddingBottom: SPACING.xl,
-    maxHeight: "75%",
-  },
-  handle: {
-    alignSelf: "center",
-    width: 44,
-    height: 4,
-    borderRadius: BORDER_RADIUS.circle,
-    backgroundColor: COLORS.border,
-    marginBottom: SPACING.md,
-  },
-  title: {
-    fontSize: TYPOGRAPHY.sizes.xl,
-    fontWeight: TYPOGRAPHY.weights.bold,
-    color: COLORS.textPrimary,
-  },
-  subtitle: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    color: COLORS.textSecondary,
-    marginTop: SPACING.xxs,
-    marginBottom: SPACING.md,
-  },
-});
 
 export default BottomSheetModal;

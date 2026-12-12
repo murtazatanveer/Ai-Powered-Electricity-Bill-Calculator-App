@@ -1,183 +1,144 @@
-import { View, StyleSheet, ScrollView } from "react-native";
-import { COLORS, SPACING, BORDER_RADIUS, SHADOWS } from "../../Theme/colors";
+import { View, ScrollView, useWindowDimensions } from "react-native";
+import { useTheme, useThemedStyles } from "../../Theme";
 import SkeletonBlock from "../../Common/Components/SkeletonBlock";
 
-const TileSkeleton = () => (
+const createStyles = (theme) => {
+  const { colors, isDark, spacing } = theme;
+  return {
+    scrollContent: {
+      paddingBottom: 116,
+      backgroundColor: colors.canvas,
+    },
+    heroPlaceholder: {
+      marginBottom: spacing.md,
+      overflow: "hidden",
+    },
+    bodyPadded: {
+      paddingHorizontal: spacing.lg,
+    },
+    subtitlePlaceholder: {
+      marginBottom: spacing.md,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: spacing.lg,
+      marginBottom: spacing.lg,
+      borderWidth: 1,
+      borderColor: isDark ? "#2A2A2A" : "#E5E7EB",
+    },
+    stripRow: {
+      flexDirection: "row",
+      gap: 12,
+      marginBottom: spacing.lg,
+    },
+    stripItem: {
+      width: 248,
+      height: 112,
+      borderRadius: 16,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: isDark ? "#2A2A2A" : "#E5E7EB",
+      padding: spacing.lg,
+      gap: spacing.sm,
+    },
+    grid: {
+      gap: spacing.md,
+      marginBottom: spacing.lg,
+    },
+    gridRow: {
+      flexDirection: "row",
+      gap: spacing.md,
+    },
+    tile: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: spacing.lg,
+      borderWidth: 1,
+      borderColor: isDark ? "#2A2A2A" : "#E5E7EB",
+      minHeight: 112,
+      justifyContent: "space-between",
+    },
+  };
+};
+
+const TileSkeleton = ({ styles, spacing }) => (
   <View style={styles.tile}>
-    <View style={styles.tileTop}>
-      <SkeletonBlock width={24} height={24} borderRadius={BORDER_RADIUS.sm} />
-      <SkeletonBlock width="50%" height={10} />
+    <SkeletonBlock width="58%" height={12} />
+    <View>
+      <SkeletonBlock width="68%" height={24} />
+      <SkeletonBlock width="52%" height={11} style={{ marginTop: spacing.xs }} />
     </View>
-    <SkeletonBlock width="70%" height={22} style={{ marginTop: SPACING.xs }} />
-    <SkeletonBlock width="50%" height={10} style={{ marginTop: SPACING.xxs }} />
   </View>
 );
 
-const SmartRecommendationSkeleton = () => (
-  <ScrollView
-    contentContainerStyle={styles.scrollContent}
-    showsVerticalScrollIndicator={false}
-  >
-    {/* Header skeleton */}
-    <View style={styles.headerRow}>
-      <SkeletonBlock width={44} height={44} borderRadius={BORDER_RADIUS.md} />
-      <View style={{ flex: 1 }}>
-        <SkeletonBlock width="55%" height={22} />
-        <SkeletonBlock
-          width="70%"
-          height={12}
-          style={{ marginTop: SPACING.xs }}
-        />
+const SmartRecommendationSkeleton = () => {
+  const { spacing } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const { width: windowWidth } = useWindowDimensions();
+  const heroHeight = Math.round(windowWidth * (9 / 16));
+
+  return (
+    <ScrollView
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+    >
+      <View
+        style={[
+          styles.heroPlaceholder,
+          { width: windowWidth, height: heroHeight },
+        ]}
+      >
+        <SkeletonBlock width="100%" height="100%" borderRadius={0} />
       </View>
-    </View>
 
-    {/* Hero card skeleton */}
-    <View style={styles.card}>
-      <SkeletonBlock width="90%" height={22} />
-      <SkeletonBlock
-        width="75%"
-        height={22}
-        style={{ marginTop: SPACING.xs }}
-      />
+      <View style={styles.bodyPadded}>
+        <View style={styles.subtitlePlaceholder}>
+          <SkeletonBlock width="55%" height={18} />
+        </View>
 
-      <View style={styles.suggestionsWrap}>
-        {[1, 2, 3].map((i) => (
-          <View key={i} style={styles.suggestionRow}>
-            <SkeletonBlock
-              width={32}
-              height={32}
-              borderRadius={BORDER_RADIUS.md}
-            />
-            <View style={{ flex: 1 }}>
-              <SkeletonBlock width="90%" height={12} />
-              <SkeletonBlock width="60%" height={12} style={{ marginTop: 4 }} />
-            </View>
+        <View style={styles.card}>
+          <SkeletonBlock width="90%" height={16} />
+          <SkeletonBlock
+            width="72%"
+            height={16}
+            style={{ marginTop: spacing.xs }}
+          />
+          <SkeletonBlock
+            width="42%"
+            height={24}
+            borderRadius={999}
+            style={{ marginTop: spacing.md }}
+          />
+        </View>
+
+        <View style={styles.stripRow}>
+          <View style={styles.stripItem}>
+            <SkeletonBlock width="24%" height={12} />
+            <SkeletonBlock width="92%" height={13} />
+            <SkeletonBlock width="70%" height={13} />
           </View>
-        ))}
+          <View style={styles.stripItem}>
+            <SkeletonBlock width="24%" height={12} />
+            <SkeletonBlock width="86%" height={13} />
+            <SkeletonBlock width="64%" height={13} />
+          </View>
+        </View>
+
+        <View style={styles.grid}>
+          <View style={styles.gridRow}>
+            <TileSkeleton styles={styles} spacing={spacing} />
+            <TileSkeleton styles={styles} spacing={spacing} />
+          </View>
+          <View style={styles.gridRow}>
+            <TileSkeleton styles={styles} spacing={spacing} />
+            <TileSkeleton styles={styles} spacing={spacing} />
+          </View>
+        </View>
       </View>
-    </View>
-
-    {/* Stats grid skeleton */}
-    <View style={styles.grid}>
-      <View style={styles.gridRow}>
-        <TileSkeleton />
-        <TileSkeleton />
-      </View>
-      <View style={styles.gridRow}>
-        <TileSkeleton />
-        <TileSkeleton />
-      </View>
-    </View>
-
-    {/* Risk banner skeleton */}
-    <View style={styles.bannerSkeleton}>
-      <SkeletonBlock width="60%" height={18} />
-      <SkeletonBlock
-        width="100%"
-        height={8}
-        borderRadius={BORDER_RADIUS.circle}
-        style={{ marginTop: SPACING.sm }}
-      />
-      <SkeletonBlock
-        width="50%"
-        height={10}
-        style={{ marginTop: SPACING.xs }}
-      />
-    </View>
-
-    {/* Bill impact skeleton */}
-    <View style={styles.impactSkeleton}>
-      <SkeletonBlock width="70%" height={12} />
-      <SkeletonBlock
-        width="60%"
-        height={12}
-        style={{ marginTop: SPACING.sm }}
-      />
-      <SkeletonBlock
-        width="40%"
-        height={16}
-        style={{ marginTop: SPACING.sm }}
-      />
-    </View>
-  </ScrollView>
-);
-
-const styles = StyleSheet.create({
-  scrollContent: {
-    paddingHorizontal: SPACING.xl,
-    paddingTop: SPACING.xl,
-    paddingBottom: SPACING.xxxl,
-  },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: SPACING.sm,
-    padding: SPACING.md,
-    marginBottom: SPACING.lg,
-    backgroundColor: COLORS.primaryFade,
-    borderRadius: BORDER_RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.primaryLight,
-  },
-  card: {
-    backgroundColor: COLORS.cardBackground,
-    borderRadius: BORDER_RADIUS.xl,
-    padding: SPACING.lg,
-    marginBottom: SPACING.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    ...SHADOWS.medium,
-  },
-  suggestionsWrap: {
-    marginTop: SPACING.md,
-    gap: SPACING.sm,
-  },
-  suggestionRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: SPACING.sm,
-    paddingVertical: SPACING.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  grid: {
-    gap: SPACING.sm,
-    marginBottom: SPACING.md,
-  },
-  gridRow: {
-    flexDirection: "row",
-    gap: SPACING.sm,
-  },
-  tile: {
-    flex: 1,
-    backgroundColor: COLORS.cardBackground,
-    borderRadius: BORDER_RADIUS.lg,
-    padding: SPACING.sm,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    ...SHADOWS.small,
-  },
-  tileTop: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  bannerSkeleton: {
-    backgroundColor: "#FFF9F0",
-    borderRadius: BORDER_RADIUS.lg,
-    borderWidth: 1,
-    borderColor: "#F5E0B8",
-    padding: SPACING.md,
-    marginBottom: SPACING.md,
-  },
-  impactSkeleton: {
-    backgroundColor: "#FDECEA",
-    borderRadius: BORDER_RADIUS.md,
-    borderWidth: 1,
-    borderColor: "#F5C6C2",
-    padding: SPACING.md,
-    marginBottom: SPACING.md,
-  },
-});
+    </ScrollView>
+  );
+};
 
 export default SmartRecommendationSkeleton;

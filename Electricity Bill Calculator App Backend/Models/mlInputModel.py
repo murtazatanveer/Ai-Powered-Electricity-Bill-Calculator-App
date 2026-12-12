@@ -10,7 +10,7 @@ class ModelInput(BaseModel):
         Field(..., description="Enter Your Area Type"),
     ]
     Household_Size: Annotated[int, Field(..., description="Household Size", gt=0)]
-    Rooms: Annotated[int, Field(..., description="Number of rooms", gt=0, lt=50)]
+    Rooms: Annotated[int, Field(..., description="Number of rooms", gt=-1, lt=50)]
     AC_Units: Annotated[int, Field(..., description="Number of AC units", gt=-1)]
     Fan_Count: Annotated[int, Field(..., description="Number of fans", gt=0)]
     Light_Count: Annotated[int, Field(..., description="Number of lights", gt=0)]
@@ -35,7 +35,7 @@ class ModelInputUpdate(BaseModel):
         Field(default=None, description="Enter Your Area Type"),
     ]
     Household_Size: Annotated[Optional[int], Field(default=None, description="Household Size", gt=0)]
-    Rooms: Annotated[Optional[int], Field(default=None, description="Number of rooms", gt=0, lt=50)]
+    Rooms: Annotated[Optional[int], Field(default=None, description="Number of rooms", gt=-1, lt=50)]
     AC_Units: Annotated[Optional[int], Field(default=None, description="Number of AC units", gt=-1)]
     Fan_Count: Annotated[Optional[int], Field(default=None, description="Number of fans", gt=0)]
     Light_Count: Annotated[Optional[int], Field(default=None, description="Number of lights", gt=0)]

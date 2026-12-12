@@ -1,101 +1,94 @@
-import { View, StyleSheet, ScrollView } from "react-native";
-import { COLORS, SPACING, BORDER_RADIUS, SHADOWS } from "../../Theme/colors";
+import { View, ScrollView, useWindowDimensions } from "react-native";
+import { useThemedStyles } from "../../Theme";
 import SkeletonBlock from "../../Common/Components/SkeletonBlock";
 
-const RowSkeleton = () => (
+const createStyles = (theme) => {
+  const { colors, isDark, spacing } = theme;
+  return {
+    scrollContent: {
+      paddingBottom: 116,
+      backgroundColor: colors.canvas,
+    },
+    heroWrap: {
+      width: "100%",
+      marginBottom: spacing.lg,
+    },
+    cardWrap: {
+      width: "100%",
+      maxWidth: 560,
+      alignSelf: "center",
+      paddingHorizontal: spacing.xl,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.border,
+      overflow: "hidden",
+    },
+    header: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingVertical: spacing.md + 2,
+      paddingHorizontal: spacing.lg,
+      backgroundColor: isDark ? colors.surfaceElevated : colors.surfaceSoft,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    rowsWrap: {
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs,
+      gap: spacing.sm,
+    },
+    row: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: spacing.sm,
+      paddingVertical: spacing.sm,
+    },
+  };
+};
+
+const RowSkeleton = ({ styles }) => (
   <View style={styles.row}>
-    <SkeletonBlock width="40%" height={12} />
+    <SkeletonBlock width="42%" height={12} />
     <SkeletonBlock width={50} height={12} />
     <SkeletonBlock width={60} height={12} />
   </View>
 );
 
-const CategorySkeleton = ({ rows = 3 }) => (
-  <View style={styles.card}>
-    <View style={styles.header}>
-      <SkeletonBlock width={30} height={30} borderRadius={BORDER_RADIUS.md} />
-      <SkeletonBlock width="40%" height={16} />
-    </View>
-    <View style={styles.rowsWrap}>
-      {Array.from({ length: rows }).map((_, i) => (
-        <RowSkeleton key={i} />
-      ))}
-    </View>
-  </View>
-);
+const TariffRatesSkeleton = () => {
+  const styles = useThemedStyles(createStyles);
+  const { width: windowWidth } = useWindowDimensions();
+  const heroHeight = Math.round(windowWidth * (9 / 16));
 
-const TariffRatesSkeleton = () => (
-  <ScrollView
-    contentContainerStyle={styles.scrollContent}
-    showsVerticalScrollIndicator={false}
-  >
-    {/* Header skeleton */}
-    <View style={styles.topHeader}>
-      <SkeletonBlock width={46} height={46} borderRadius={BORDER_RADIUS.md} />
-      <View style={{ flex: 1 }}>
-        <SkeletonBlock width="55%" height={22} />
-        <SkeletonBlock
-          width="75%"
-          height={12}
-          style={{ marginTop: SPACING.xs }}
-        />
+  return (
+    <ScrollView
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={styles.heroWrap}>
+        <SkeletonBlock width="100%" height={heroHeight} borderRadius={0} />
       </View>
-    </View>
 
-    <CategorySkeleton rows={2} />
-    <CategorySkeleton rows={2} />
-    <CategorySkeleton rows={5} />
-  </ScrollView>
-);
-
-const styles = StyleSheet.create({
-  scrollContent: {
-    paddingHorizontal: SPACING.xl,
-    paddingTop: SPACING.xl,
-    paddingBottom: SPACING.xxxl,
-  },
-  topHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: SPACING.sm,
-    padding: SPACING.md,
-    marginBottom: SPACING.lg,
-    backgroundColor: COLORS.primaryFade,
-    borderRadius: BORDER_RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.primaryLight,
-  },
-  card: {
-    backgroundColor: COLORS.cardBackground,
-    borderRadius: BORDER_RADIUS.xl,
-    marginBottom: SPACING.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    overflow: "hidden",
-    ...SHADOWS.medium,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: SPACING.sm,
-    paddingVertical: SPACING.sm,
-    paddingHorizontal: SPACING.md,
-    backgroundColor: COLORS.backgroundGray,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  rowsWrap: {
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.xs,
-    gap: SPACING.sm,
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: SPACING.sm,
-    paddingVertical: SPACING.sm,
-  },
-});
+      <View style={styles.cardWrap}>
+        <View style={styles.card}>
+          <View style={styles.header}>
+            <SkeletonBlock width="38%" height={16} />
+            <SkeletonBlock width={62} height={22} borderRadius={999} />
+          </View>
+          <View style={styles.rowsWrap}>
+            <RowSkeleton styles={styles} />
+            <RowSkeleton styles={styles} />
+            <RowSkeleton styles={styles} />
+            <RowSkeleton styles={styles} />
+          </View>
+        </View>
+      </View>
+    </ScrollView>
+  );
+};
 
 export default TariffRatesSkeleton;

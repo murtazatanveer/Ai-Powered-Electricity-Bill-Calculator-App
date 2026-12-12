@@ -37,9 +37,10 @@ async def calculateBill(
 )
 async def getReadingsRoute(
     limit: Annotated[int, Query(ge=1, le=15)] = 5,
+    lastDocId: Annotated[str | None, Query()] = None,
     decoded: dict = Depends(verifyToken),
 ):
-    return await handleGetReadings(decoded, limit=limit)
+    return await handleGetReadings(decoded, limit=limit, lastDocId=lastDocId)
 
 @router.get(
     "/get-tariffrates",

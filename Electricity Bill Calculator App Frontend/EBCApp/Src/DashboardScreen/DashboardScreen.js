@@ -1,75 +1,179 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   View,
   Text,
-  StyleSheet,
+  Image,
+  Pressable,
   ScrollView,
-  Animated,
+  RefreshControl,
   StatusBar,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect } from "@react-navigation/native";
-import { Ionicons } from "@expo/vector-icons";
 
-import {
-  COLORS,
-  SPACING,
-  TYPOGRAPHY,
-  BORDER_RADIUS,
-  SHADOWS,
-} from "../Theme/colors";
-
-import ScreenHeader from "../Common/Components/ScreenHeader";
-import ScreenBackground from "../Common/Components/ScreenBackground";
-import PrimaryButton from "../Common/Components/PrimaryButton";
+import { useTheme, useThemedStyles } from "../Theme";
+import AppTopBar from "../Common/Components/AppTopBar";
+import EmptyState from "../Common/Components/EmptyState";
 import DashboardSkeleton from "../Common/Components/DashboardSkeleton";
 
 import ConsumerInfoCard from "./Components/ConsumerInfoCard";
 import QuickStatGrid from "./Components/QuickStatGrid";
 import UnitsBarChart from "./Components/UnitsBarChart";
+import ElasticRibbonOverlay from "./Components/ElasticRibbonOverlay";
 
 import { formatCurrency } from "../ReadingsScreen/Utils/formatMonthYear";
-import useCountUp from "../Common/Hooks/useCountUp";
 import apiClient, { getDisplayMessage } from "../Config/apiClient";
 import { API_ENDPOINTS } from "../Config/ApiEndpoint";
 
-// ============================================================
-// Bill badge sub-component
-// ============================================================
-const BillBadge = ({ entry }) => {
-  const animatedBill = useCountUp(entry.bill, 2400);
+const TOP_IMAGE_LIGHT = require("./Top-Image.png");
+const TOP_IMAGE_DARK = require("./Top-Image-dark.png");
 
-  return (
-    <View style={styles.billBadge}>
-      <View style={styles.billBadgeLeft}>
-        <View style={styles.billBadgeIcon}>
-          <Ionicons name="receipt-outline" size={16} color={COLORS.primary} />
-        </View>
-        <View>
-          <Text style={styles.billBadgeMonth}>{entry.month}</Text>
-          <Text style={styles.billBadgeLabel}>Electricity Bill</Text>
-        </View>
-      </View>
+const FEATURE_CARDS = [
+  {
+    id: "calculate",
+    label: "Calculate Your Bill",
+    route: "BillCalculationScreen",
+    lightImage: require("./Image 1.png"),
+    darkImage: require("./Image 1-dark.png"),
+  },
+  {
+    id: "manage",
+    label: "Manage Your Bills",
+    route: "ReadingsScreen",
+    lightImage: require("./Image 2.png"),
+    darkImage: require("./Image 2-dark.png"),
+  },
+  {
+    id: "predict",
+    label: "Predict Your Bills",
+    route: "SmartRecommendationScreen",
+    lightImage: require("./Image 3.png"),
+    darkImage: require("./Image 3-dark.png"),
+  },
+];
 
-      <Text style={styles.billBadgeValue}>{formatCurrency(animatedBill)}</Text>
-    </View>
-  );
+const FEATURE_CARD_WIDTH = 268;
+const FEATURE_CARD_GAP = 12;
+
+const createStyles = (theme) => {
+  const { colors, isDark, spacing, typography } = theme;
+  return {
+    safe: {
+      flex: 1,
+      backgroundColor: colors.canvas,
+    },
+    scrollContent: {
+      flexGrow: 1,
+      paddingBottom: 116,
+    },
+    contentWrap: {
+      width: "100%",
+      maxWidth: 560,
+      alignSelf: "center",
+    },
+    topHeroWrap: {
+      width: "100%",
+      backgroundColor: colors.canvas,
+      marginTop: 0,
+      marginBottom: spacing.md,
+    },
+    sectionPadded: {
+      paddingHorizontal: spacing.lg,
+      marginBottom: spacing.md,
+    },
+    sectionPaddedLast: {
+      paddingHorizontal: spacing.lg,
+    },
+    consumerCardGap: {
+      marginBottom: spacing.md,
+    },
+    featureStripWrap: {
+      marginBottom: spacing.lg,
+    },
+    featureStripContent: {
+      paddingHorizontal: spacing.lg,
+      gap: FEATURE_CARD_GAP,
+    },
+    featureCard: {
+      width: FEATURE_CARD_WIDTH,
+      aspectRatio: 16 / 9,
+      borderRadius: 16,
+      overflow: "hidden",
+      borderWidth: 1,
+      borderColor: isDark ? "#2A2A2A" : "#E5E7EB",
+      backgroundColor: colors.canvas,
+    },
+    featureCardPressed: {
+      opacity: 0.92,
+      transform: [{ scale: 0.985 }],
+    },
+    featureImage: {
+      width: "100%",
+      height: "100%",
+    },
+    chartSection: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: isDark ? "#2A2A2A" : "#E5E7EB",
+      padding: spacing.lg,
+      marginBottom: spacing.lg,
+      overflow: "hidden",
+    },
+    chartHeader: {
+      flexDirection: "row",
+      alignItems: "baseline",
+      justifyContent: "space-between",
+      gap: spacing.sm,
+      paddingBottom: spacing.md,
+      marginBottom: spacing.md,
+      borderBottomWidth: 1,
+      borderBottomColor: isDark ? "#262626" : "#EFEFEF",
+    },
+    chartTitleBlock: {
+      flex: 1,
+    },
+    sectionTitle: {
+      ...typography.cardTitle,
+      color: colors.text,
+    },
+    selectedMonthLabel: {
+      ...typography.captionSm,
+      color: colors.textMuted,
+      marginTop: 2,
+    },
+    selectedBillValue: {
+      ...typography.headingMd,
+      color: isDark ? colors.primary : colors.primaryPressed,
+      fontVariant: ["tabular-nums"],
+    },
+    emptyWrap: {
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.xl,
+    },
+  };
 };
 
-const DashboardScreen = ({ navigation, route, openDrawer }) => {
-  // ---------- Data source ----------
+const DashboardScreen = ({ navigation, route }) => {
+  const { theme, colors, isDark } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const { width: windowWidth } = useWindowDimensions();
+  const heroHeight = Math.round(windowWidth * (9 / 16));
+
+  // ---------- Data source (unchanged data flow) ----------
   const passedBillData = route?.params?.billData ?? null;
 
   const [billData, setBillData] = useState(passedBillData);
   const [isLoading, setIsLoading] = useState(!passedBillData);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [loadError, setLoadError] = useState("");
   const skipInitialFetchRef = useRef(Boolean(passedBillData));
   const hasLoadedRef = useRef(Boolean(passedBillData));
 
-  // Selected billing-history month
   const [selectedMonthIndex, setSelectedMonthIndex] = useState(0);
+  const [isRibbonDragging, setIsRibbonDragging] = useState(false);
 
-  // ---------- Fetch helper ----------
   const fetchBillData = useCallback(async ({ showLoader = false } = {}) => {
     if (showLoader) {
       setIsLoading(true);
@@ -79,7 +183,6 @@ const DashboardScreen = ({ navigation, route, openDrawer }) => {
     try {
       const result = await apiClient.get(API_ENDPOINTS.BILL.GET_BILL_DATA);
 
-      // ---- Auth errors during logout are expected — ignore silently ----
       if (result.status === 401 || result.status === 422) {
         return { aborted: true };
       }
@@ -101,7 +204,6 @@ const DashboardScreen = ({ navigation, route, openDrawer }) => {
     }
   }, []);
 
-  // ---------- Refresh on screen focus ----------
   useFocusEffect(
     useCallback(() => {
       if (skipInitialFetchRef.current) {
@@ -135,78 +237,22 @@ const DashboardScreen = ({ navigation, route, openDrawer }) => {
     }, [fetchBillData]),
   );
 
-  // ---------- Derived ----------
   const billingHistory = billData?.billingHistory || [];
   const safeSelectedIndex =
     billingHistory.length > 0
       ? Math.min(selectedMonthIndex, billingHistory.length - 1)
       : 0;
   const selectedEntry = billingHistory[safeSelectedIndex] || null;
-
   const hasRenderableData = Boolean(billData && billingHistory.length > 0);
 
-  // ---------- Entry animations ----------
-  const headerOpacity = useRef(new Animated.Value(0)).current;
-  const infoTranslateY = useRef(new Animated.Value(30)).current;
-  const infoOpacity = useRef(new Animated.Value(0)).current;
-  const statsOpacity = useRef(new Animated.Value(0)).current;
-  const chartOpacity = useRef(new Animated.Value(0)).current;
-  const actionsOpacity = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (!hasRenderableData) return;
-
-    Animated.sequence([
-      Animated.timing(headerOpacity, {
-        toValue: 1,
-        duration: 350,
-        useNativeDriver: true,
-      }),
-      Animated.parallel([
-        Animated.timing(infoTranslateY, {
-          toValue: 0,
-          duration: 400,
-          useNativeDriver: true,
-        }),
-        Animated.timing(infoOpacity, {
-          toValue: 1,
-          duration: 400,
-          useNativeDriver: true,
-        }),
-      ]),
-      Animated.timing(statsOpacity, {
-        toValue: 1,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-      Animated.timing(chartOpacity, {
-        toValue: 1,
-        duration: 400,
-        useNativeDriver: true,
-      }),
-      Animated.timing(actionsOpacity, {
-        toValue: 1,
-        duration: 300,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [
-    hasRenderableData,
-    headerOpacity,
-    infoTranslateY,
-    infoOpacity,
-    statsOpacity,
-    chartOpacity,
-    actionsOpacity,
-  ]);
-
-  // ---------- Actions ----------
-  const handleAddReading = () => {
-    navigation?.navigate("BillCalculationScreen");
-  };
-
-  const handlePrediction = () => {
-    navigation?.navigate("SmartRecommendationScreen");
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    const outcome = await fetchBillData({ showLoader: false });
+    if (!outcome.aborted && outcome.data) {
+      setBillData(outcome.data);
+      hasLoadedRef.current = true;
+    }
+    setIsRefreshing(false);
   };
 
   const handleRetry = async () => {
@@ -224,55 +270,44 @@ const DashboardScreen = ({ navigation, route, openDrawer }) => {
     setIsLoading(false);
   };
 
-  // ============================================================
-  // RENDER PRIORITY
-  // ============================================================
-
-  // ---------- 1. Skeleton ----------
   if (!hasRenderableData && isLoading) {
     return (
-      <SafeAreaView style={styles.safe}>
+      <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
         <StatusBar
-          barStyle="dark-content"
-          backgroundColor={COLORS.background}
+          barStyle={theme.bodyStatusBarStyle}
+          backgroundColor={colors.canvas}
         />
-        <ScreenBackground />
+        <AppTopBar />
         <DashboardSkeleton />
       </SafeAreaView>
     );
   }
 
-  // ---------- 2. Empty / error state ----------
   if (!hasRenderableData) {
+    const isError = Boolean(loadError);
+
     return (
-      <SafeAreaView style={styles.safe}>
+      <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
         <StatusBar
-          barStyle="dark-content"
-          backgroundColor={COLORS.background}
+          barStyle={theme.bodyStatusBarStyle}
+          backgroundColor={colors.canvas}
         />
-        <ScreenBackground />
         <ScrollView contentContainerStyle={styles.scrollContent}>
-          <ScreenHeader
-            title="Dashboard"
-            subtitle="Your electricity overview"
-            onMenuPress={openDrawer}
-          />
-          <View style={styles.emptyCard}>
-            <Ionicons
-              name="alert-circle-outline"
-              size={40}
-              color={COLORS.warning}
-            />
-            <Text style={styles.emptyTitle}>No data available</Text>
-            <Text style={styles.emptyMessage}>
-              {loadError ||
-                "We couldn't find your bill data. Please try again later."}
-            </Text>
-            <PrimaryButton
-              title="Retry"
-              onPress={handleRetry}
-              iconName="refresh-outline"
-              style={{ marginTop: SPACING.md }}
+          <AppTopBar />
+          <View style={[styles.contentWrap, styles.emptyWrap]}>
+            <EmptyState
+              icon={
+                isError ? "cloud-offline-outline" : "document-text-outline"
+              }
+              title={
+                isError ? "Couldn't load your bill data" : "No bill data yet"
+              }
+              message={
+                loadError ||
+                "Upload your electricity bill to see monthly usage and charges here."
+              }
+              actionLabel="Try Again"
+              onAction={handleRetry}
             />
           </View>
         </ScrollView>
@@ -280,197 +315,129 @@ const DashboardScreen = ({ navigation, route, openDrawer }) => {
     );
   }
 
-  // ---------- 3. Full dashboard ----------
   return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
-      <ScreenBackground />
+    <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+      <StatusBar
+        barStyle={theme.bodyStatusBarStyle}
+        backgroundColor={colors.canvas}
+      />
 
       <ScrollView
+        scrollEnabled={!isRibbonDragging}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={handleRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        }
       >
-        <Animated.View style={{ opacity: headerOpacity }}>
-          <ScreenHeader
-            title="Dashboard"
-            subtitle="Your electricity overview"
-            onMenuPress={openDrawer}
+        {/* Interactive elastic diagonal ribbon pinned across top bar + hero */}
+        <ElasticRibbonOverlay
+          windowWidth={windowWidth}
+          heroHeight={heroHeight}
+          onDragStateChange={setIsRibbonDragging}
+        />
+
+        {/* 1. Top bar: theme-aware logo + app name (scrolls with content) */}
+        <AppTopBar />
+
+        {/* 2. Seamless edge-to-edge 16:9 top illustration directly below top bar */}
+        <View style={styles.topHeroWrap}>
+          <Image
+            source={isDark ? TOP_IMAGE_DARK : TOP_IMAGE_LIGHT}
+            style={{ width: windowWidth, height: heroHeight }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
           />
-        </Animated.View>
+        </View>
 
-        <Animated.View
-          style={{
-            opacity: infoOpacity,
-            transform: [{ translateY: infoTranslateY }],
-          }}
-        >
-          <ConsumerInfoCard data={billData} />
-        </Animated.View>
-
-        <Animated.View style={{ opacity: statsOpacity }}>
-          <QuickStatGrid data={billData} />
-        </Animated.View>
-
-        <Animated.View style={{ opacity: chartOpacity }}>
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.cardTitle}>Billing History</Text>
-                <Text style={styles.cardSubtitle}>
-                  Units consumed per month
-                </Text>
-              </View>
+        <View style={styles.contentWrap}>
+          {/* 3. Consumer details & bill summary */}
+          <View style={styles.sectionPadded}>
+            <View style={styles.consumerCardGap}>
+              <ConsumerInfoCard data={billData} />
             </View>
-
-            {selectedEntry ? <BillBadge entry={selectedEntry} /> : null}
-
-            <UnitsBarChart
-              data={billingHistory}
-              selectedIndex={safeSelectedIndex}
-              onSelect={setSelectedMonthIndex}
-            />
+            <QuickStatGrid data={billData} />
           </View>
-        </Animated.View>
 
-        <Animated.View
-          style={[styles.actionsWrap, { opacity: actionsOpacity }]}
-        >
-          <PrimaryButton
-            title="Add New Reading"
-            onPress={handleAddReading}
-            iconName="add-circle-outline"
-            style={styles.actionButton}
-          />
-          <PrimaryButton
-            title="Smart Recommendations"
-            onPress={handlePrediction}
-            iconName="bulb-outline"
-            variant="outline"
-            style={styles.actionButton}
-          />
-        </Animated.View>
+          {/* 4. Horizontally scrollable theme-aware feature strip */}
+          <View style={styles.featureStripWrap}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              decelerationRate="fast"
+              snapToInterval={FEATURE_CARD_WIDTH + FEATURE_CARD_GAP}
+              snapToAlignment="start"
+              contentContainerStyle={styles.featureStripContent}
+            >
+              {FEATURE_CARDS.map((card) => (
+                <Pressable
+                  key={card.id}
+                  onPress={() => navigation?.navigate(card.route)}
+                  accessibilityRole="button"
+                  accessibilityLabel={card.label}
+                  style={({ pressed }) => [
+                    styles.featureCard,
+                    pressed && styles.featureCardPressed,
+                  ]}
+                >
+                  <Image
+                    source={isDark ? card.darkImage : card.lightImage}
+                    style={styles.featureImage}
+                    resizeMode="cover"
+                    accessibilityIgnoresInvertColors
+                  />
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+
+          {/* 5. Billing History bar chart */}
+          <View style={styles.sectionPaddedLast}>
+            <View style={styles.chartSection}>
+              <View style={styles.chartHeader}>
+                <View style={styles.chartTitleBlock}>
+                  <Text
+                    style={styles.sectionTitle}
+                    maxFontSizeMultiplier={1.3}
+                  >
+                    Billing History
+                  </Text>
+                  {selectedEntry ? (
+                    <Text
+                      style={styles.selectedMonthLabel}
+                      maxFontSizeMultiplier={1.3}
+                    >
+                      {selectedEntry.month}
+                    </Text>
+                  ) : null}
+                </View>
+
+                {selectedEntry ? (
+                  <Text
+                    style={styles.selectedBillValue}
+                    maxFontSizeMultiplier={1.25}
+                  >
+                    {formatCurrency(selectedEntry.bill)}
+                  </Text>
+                ) : null}
+              </View>
+
+              <UnitsBarChart
+                data={billingHistory}
+                selectedIndex={safeSelectedIndex}
+                onSelect={setSelectedMonthIndex}
+              />
+            </View>
+          </View>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
 };
-
-const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  scrollContent: {
-    paddingHorizontal: SPACING.xl,
-    paddingTop: SPACING.xl,
-    paddingBottom: SPACING.xxxl,
-  },
-  card: {
-    backgroundColor: COLORS.cardBackground,
-    borderRadius: BORDER_RADIUS.xl,
-    padding: SPACING.lg,
-    marginBottom: SPACING.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    ...SHADOWS.medium,
-  },
-  cardHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: SPACING.md,
-  },
-  cardTitle: {
-    fontSize: TYPOGRAPHY.sizes.lg,
-    fontWeight: TYPOGRAPHY.weights.bold,
-    color: COLORS.textPrimary,
-    letterSpacing: -0.3,
-  },
-  cardSubtitle: {
-    fontSize: TYPOGRAPHY.sizes.xs,
-    color: COLORS.textSecondary,
-    marginTop: 2,
-  },
-
-  // ---------- Bill badge ----------
-  billBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: SPACING.sm,
-    paddingHorizontal: SPACING.md,
-    borderRadius: BORDER_RADIUS.md,
-    backgroundColor: COLORS.primaryFade,
-    borderWidth: 1,
-    borderColor: COLORS.primaryLight,
-    marginBottom: SPACING.md,
-    gap: SPACING.sm,
-  },
-  billBadgeLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: SPACING.sm,
-    flex: 1,
-  },
-  billBadgeIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: BORDER_RADIUS.md,
-    backgroundColor: COLORS.white,
-    alignItems: "center",
-    justifyContent: "center",
-    ...SHADOWS.small,
-  },
-  billBadgeMonth: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    fontWeight: TYPOGRAPHY.weights.semibold,
-    color: COLORS.textPrimary,
-  },
-  billBadgeLabel: {
-    fontSize: 10,
-    color: COLORS.textSecondary,
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-    marginTop: 1,
-  },
-  billBadgeValue: {
-    fontSize: TYPOGRAPHY.sizes.xl,
-    fontWeight: TYPOGRAPHY.weights.bold,
-    color: COLORS.primary,
-    letterSpacing: -0.5,
-    fontVariant: ["tabular-nums"],
-  },
-
-  // ---------- Empty ----------
-  emptyCard: {
-    backgroundColor: COLORS.cardBackground,
-    borderRadius: BORDER_RADIUS.xl,
-    padding: SPACING.xl,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    ...SHADOWS.medium,
-  },
-  emptyTitle: {
-    fontSize: TYPOGRAPHY.sizes.lg,
-    fontWeight: TYPOGRAPHY.weights.bold,
-    color: COLORS.textPrimary,
-    marginTop: SPACING.md,
-  },
-  emptyMessage: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    color: COLORS.textSecondary,
-    textAlign: "center",
-    marginTop: SPACING.xs,
-    lineHeight: 20,
-  },
-
-  actionsWrap: {
-    gap: SPACING.sm,
-    marginTop: SPACING.xs,
-  },
-  actionButton: {
-    width: "100%",
-  },
-});
 
 export default DashboardScreen;

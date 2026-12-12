@@ -1,163 +1,108 @@
-import { View, StyleSheet, ScrollView } from "react-native";
-import { COLORS, SPACING, BORDER_RADIUS, SHADOWS } from "../../Theme/colors";
+import { View, ScrollView } from "react-native";
+import { useTheme, useThemedStyles } from "../../Theme";
 import SkeletonBlock from "../../Common/Components/SkeletonBlock";
 
-const StatCardSkeleton = () => (
-  <View style={styles.statCard}>
-    <SkeletonBlock width={28} height={28} borderRadius={BORDER_RADIUS.md} />
-    <SkeletonBlock width="70%" height={14} style={{ marginTop: SPACING.sm }} />
-    <SkeletonBlock width="90%" height={10} style={{ marginTop: 6 }} />
-  </View>
-);
+const createStyles = (theme) => {
+  const { colors, spacing } = theme;
+  return {
+    scrollContent: {
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.md,
+      paddingBottom: 116,
+      backgroundColor: colors.canvas,
+    },
+    summaryCard: {
+      height: 132,
+      borderRadius: 20,
+      backgroundColor: colors.surfaceSoft,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.lg,
+      marginBottom: spacing.md,
+      justifyContent: "space-between",
+    },
+    sectionCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: spacing.md,
+      marginBottom: spacing.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    sectionHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingBottom: spacing.sm,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      marginBottom: spacing.sm,
+    },
+    sectionBody: {
+      gap: spacing.sm,
+    },
+    readingCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+      paddingVertical: spacing.sm + 2,
+      paddingHorizontal: spacing.md,
+      backgroundColor: colors.surfaceSoft,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+  };
+};
 
-const ReadingCardSkeleton = () => (
+const ReadingCardSkeleton = ({ styles }) => (
   <View style={styles.readingCard}>
-    <SkeletonBlock width={44} height={44} borderRadius={BORDER_RADIUS.md} />
     <View style={{ flex: 1, gap: 6 }}>
-      <SkeletonBlock width="40%" height={10} />
-      <SkeletonBlock width="70%" height={16} />
-      <SkeletonBlock width="50%" height={12} />
+      <SkeletonBlock width="45%" height={10} />
+      <SkeletonBlock width="35%" height={15} />
     </View>
-    <View style={{ alignItems: "flex-end", gap: 6 }}>
-      <SkeletonBlock width={60} height={10} />
-      <SkeletonBlock width={70} height={16} />
-    </View>
+    <SkeletonBlock width={76} height={36} borderRadius={12} />
   </View>
 );
 
-const MonthSectionSkeleton = ({ cards = 2 }) => (
+const MonthSectionSkeleton = ({ cards = 2, styles }) => (
   <View style={styles.sectionCard}>
-    {/* Section header skeleton */}
     <View style={styles.sectionHeader}>
-      <SkeletonBlock width="50%" height={20} />
-      <SkeletonBlock
-        width={26}
-        height={20}
-        borderRadius={BORDER_RADIUS.circle}
-      />
+      <SkeletonBlock width="40%" height={15} />
+      <SkeletonBlock width={28} height={22} borderRadius={999} />
     </View>
-
-    {/* Reading cards */}
     <View style={styles.sectionBody}>
       {Array.from({ length: cards }).map((_, i) => (
-        <ReadingCardSkeleton key={i} />
+        <ReadingCardSkeleton key={i} styles={styles} />
       ))}
     </View>
   </View>
 );
 
-const ReadingsSkeleton = () => (
-  <ScrollView
-    contentContainerStyle={styles.scrollContent}
-    showsVerticalScrollIndicator={false}
-  >
-    {/* ---------- Header skeleton ---------- */}
-    <View style={styles.headerCard}>
-      <SkeletonBlock width={46} height={46} borderRadius={BORDER_RADIUS.md} />
-      <View style={{ flex: 1 }}>
-        <SkeletonBlock width="55%" height={24} />
-        <SkeletonBlock
-          width="75%"
-          height={12}
-          style={{ marginTop: SPACING.xs }}
-        />
+const ReadingsSkeleton = () => {
+  const { spacing } = useTheme();
+  const styles = useThemedStyles(createStyles);
+
+  return (
+    <ScrollView
+      contentContainerStyle={styles.scrollContent}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={styles.summaryCard}>
+        <SkeletonBlock width="35%" height={13} />
+        <SkeletonBlock width="48%" height={34} />
       </View>
+
       <SkeletonBlock
-        width={80}
-        height={46}
-        borderRadius={BORDER_RADIUS.circle}
+        width={96}
+        height={40}
+        borderRadius={999}
+        style={{ marginBottom: spacing.md }}
       />
-    </View>
 
-    {/* ---------- Stats row skeleton ---------- */}
-    <View style={styles.statsRow}>
-      <StatCardSkeleton />
-      <StatCardSkeleton />
-      <StatCardSkeleton />
-    </View>
-
-    {/* ---------- Filter row skeleton ---------- */}
-    <SkeletonBlock
-      width={110}
-      height={38}
-      borderRadius={BORDER_RADIUS.circle}
-      style={{ marginBottom: SPACING.md }}
-    />
-
-    {/* ---------- Section skeletons ---------- */}
-    <MonthSectionSkeleton cards={2} />
-    <MonthSectionSkeleton cards={2} />
-  </ScrollView>
-);
-
-const styles = StyleSheet.create({
-  scrollContent: {
-    paddingHorizontal: SPACING.xl,
-    paddingTop: SPACING.xl,
-    paddingBottom: SPACING.xxxl,
-  },
-
-  // Header card
-  headerCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: SPACING.sm,
-    padding: SPACING.md,
-    marginBottom: SPACING.lg,
-    backgroundColor: COLORS.primaryFade,
-    borderRadius: BORDER_RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.primaryLight,
-  },
-
-  // Stats
-  statsRow: {
-    flexDirection: "row",
-    gap: SPACING.sm,
-    marginBottom: SPACING.md,
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: COLORS.cardBackground,
-    borderRadius: BORDER_RADIUS.lg,
-    padding: SPACING.sm,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    ...SHADOWS.small,
-  },
-
-  // Section
-  sectionCard: {
-    backgroundColor: COLORS.cardBackground,
-    borderRadius: BORDER_RADIUS.xl,
-    padding: SPACING.md,
-    marginBottom: SPACING.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    ...SHADOWS.medium,
-  },
-  sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingBottom: SPACING.sm,
-  },
-  sectionBody: {
-    gap: SPACING.xs,
-    marginTop: SPACING.xs,
-  },
-
-  // Reading card
-  readingCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: SPACING.sm,
-    padding: SPACING.md,
-    backgroundColor: COLORS.backgroundLight,
-    borderRadius: BORDER_RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-});
+      <MonthSectionSkeleton cards={3} styles={styles} />
+    </ScrollView>
+  );
+};
 
 export default ReadingsSkeleton;

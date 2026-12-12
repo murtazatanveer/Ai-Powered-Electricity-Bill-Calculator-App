@@ -2,45 +2,204 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
-  StyleSheet,
+  Image,
   ScrollView,
-  Animated,
   StatusBar,
+  AccessibilityInfo,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useFocusEffect } from "@react-navigation/native";
-import { Ionicons } from "@expo/vector-icons";
 
-import {
-  COLORS,
-  SPACING,
-  TYPOGRAPHY,
-  BORDER_RADIUS,
-  SHADOWS,
-} from "../Theme/colors";
-
-import ScreenHeader from "../Common/Components/ScreenHeader";
-import ScreenBackground from "../Common/Components/ScreenBackground";
-import SectionCard from "../Common/Components/SectionCard";
-import EmptyState from "../Common/Components/EmptyState";
+import { useTheme, useThemedStyles } from "../Theme";
+import AppTopBar from "../Common/Components/AppTopBar";
 import ErrorPopup from "../Common/Components/ErrorPopup";
 import SmartRecommendationSkeleton from "./Components/SmartRecommendationSkeleton";
-
-import RecommendationBadge from "./Components/RecommendationBadge";
-import RecommendationHeadline from "./Components/RecommendationHeadline";
-import SuggestionRow from "./Components/SuggestionRow";
-import StatTile from "./Components/StatTile";
+import MonthlyStatsCarousel from "./Components/MonthlyStatsCarousel";
 import StatusRiskBanner from "./Components/StatusRiskBanner";
 import BillImpactCard from "./Components/BillImpactCard";
 
 import apiClient, { getDisplayMessage } from "../Config/apiClient";
 import { API_ENDPOINTS } from "../Config/ApiEndpoint";
 
-const SmartRecommendationScreen = ({ navigation, openDrawer }) => {
+const TOP_IMAGE_LIGHT = require("./Top-Image.png");
+const TOP_IMAGE_DARK = require("./Top-Image-dark.png");
+const NOT_FOUND_LIGHT = require("./NotFound.png");
+const NOT_FOUND_DARK = require("./NotFound-dark.png");
+
+const TIP_CARD_WIDTH = 268;
+const TIP_CARD_GAP = 12;
+
+const createStyles = (theme) => {
+  const { colors, isDark, spacing, typography, fonts } = theme;
+  return {
+    safe: {
+      flex: 1,
+      backgroundColor: colors.canvas,
+    },
+    scrollContent: {
+      flexGrow: 1,
+      paddingBottom: 116,
+    },
+    contentWrap: {
+      width: "100%",
+      maxWidth: 560,
+      alignSelf: "center",
+    },
+    topHeroWrap: {
+      width: "100%",
+      backgroundColor: colors.canvas,
+      marginTop: 0,
+      marginBottom: spacing.md,
+    },
+    sectionPadded: {
+      paddingHorizontal: spacing.lg,
+      marginBottom: spacing.lg,
+    },
+    heroCard: {
+      borderRadius: 20,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.lg + 2,
+    },
+    heroCardPositive: {
+      backgroundColor: colors.primary,
+    },
+    heroCardNegative: {
+      backgroundColor: "#DC2626",
+    },
+    heroText: {
+      fontFamily: fonts.bold,
+      fontSize: 18,
+      lineHeight: 26,
+      minHeight: 52,
+    },
+    heroTextPositive: {
+      color: colors.onPrimary,
+    },
+    heroTextNegative: {
+      color: colors.white,
+    },
+    cursor: {
+      fontFamily: fonts.regular,
+    },
+    pillRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      flexWrap: "wrap",
+      gap: spacing.sm,
+      marginTop: spacing.md,
+    },
+    heroPill: {
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 999,
+      borderWidth: 1,
+    },
+    heroPillPositive: {
+      backgroundColor: "rgba(255, 255, 255, 0.35)",
+      borderColor: "rgba(0, 0, 0, 0.14)",
+    },
+    heroPillNegative: {
+      backgroundColor: "rgba(255, 255, 255, 0.18)",
+      borderColor: "rgba(255, 255, 255, 0.3)",
+    },
+    heroPillText: {
+      fontFamily: fonts.bold,
+      fontSize: 12,
+      lineHeight: 16,
+      fontVariant: ["tabular-nums"],
+    },
+    heroPillTextPositive: {
+      color: colors.onPrimary,
+    },
+    heroPillTextNegative: {
+      color: colors.white,
+    },
+    stripWrap: {
+      marginBottom: spacing.lg,
+    },
+    stripHeader: {
+      paddingHorizontal: spacing.lg,
+      marginBottom: spacing.sm,
+    },
+    sectionTitle: {
+      ...typography.cardTitle,
+      color: colors.text,
+    },
+    stripContent: {
+      paddingHorizontal: spacing.lg,
+      gap: TIP_CARD_GAP,
+    },
+    tipCard: {
+      width: TIP_CARD_WIDTH,
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: isDark ? "#2A2A2A" : "#E5E7EB",
+      padding: spacing.lg,
+      justifyContent: "space-between",
+      gap: spacing.sm,
+    },
+    tipIndex: {
+      fontFamily: fonts.bold,
+      fontSize: 12,
+      lineHeight: 16,
+      color: isDark ? colors.primary : colors.primaryPressed,
+      fontVariant: ["tabular-nums"],
+    },
+    tipText: {
+      ...typography.bodySm,
+      color: colors.text,
+      lineHeight: 21,
+    },
+    impactSection: {
+      paddingHorizontal: spacing.lg,
+      gap: spacing.md,
+    },
+    emptyWrap: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: spacing.xl,
+      paddingTop: spacing.xxl,
+      paddingBottom: spacing.xxl,
+    },
+    emptyImage: {
+      width: 220,
+      height: 180,
+      marginBottom: spacing.lg,
+    },
+    emptyTitle: {
+      ...typography.headingXl,
+      fontSize: 22,
+      lineHeight: 28,
+      color: colors.text,
+      textAlign: "center",
+      marginBottom: spacing.xs,
+    },
+    emptyMessage: {
+      ...typography.bodySm,
+      color: colors.textMuted,
+      textAlign: "center",
+      maxWidth: 300,
+    },
+  };
+};
+
+const SmartRecommendationScreen = () => {
+  const { theme, colors, isDark } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const { width: windowWidth } = useWindowDimensions();
+  const heroHeight = Math.round(windowWidth * (9 / 16));
+
   const [recommendation, setRecommendation] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const hasLoadedOnceRef = useRef(false);
+
+  const [typedHeadline, setTypedHeadline] = useState("");
+  const [isTyping, setIsTyping] = useState(false);
+  const [cursorVisible, setCursorVisible] = useState(true);
 
   const [errorPopup, setErrorPopup] = useState({
     visible: false,
@@ -56,14 +215,6 @@ const SmartRecommendationScreen = ({ navigation, openDrawer }) => {
     setErrorPopup({ visible: false, title: "", message: "" });
   };
 
-  // ---------- Entry animations ----------
-  const headerOpacity = useRef(new Animated.Value(0)).current;
-  const headerTranslateY = useRef(new Animated.Value(-30)).current;
-  const heroOpacity = useRef(new Animated.Value(0)).current;
-  const heroTranslateY = useRef(new Animated.Value(20)).current;
-  const restOpacity = useRef(new Animated.Value(0)).current;
-
-  // ---------- Fetch helper ----------
   const fetchRecommendation = useCallback(
     async (activeRef = { current: true }) => {
       if (!hasLoadedOnceRef.current) {
@@ -76,7 +227,6 @@ const SmartRecommendationScreen = ({ navigation, openDrawer }) => {
 
         if (!activeRef.current) return;
 
-        // ---- Auth errors during logout are expected — ignore silently ----
         if (result.status === 401 || result.status === 422) {
           return;
         }
@@ -114,7 +264,6 @@ const SmartRecommendationScreen = ({ navigation, openDrawer }) => {
     [],
   );
 
-  // ---------- Refresh on screen focus ----------
   useFocusEffect(
     useCallback(() => {
       const activeRef = { current: true };
@@ -125,95 +274,99 @@ const SmartRecommendationScreen = ({ navigation, openDrawer }) => {
     }, [fetchRecommendation]),
   );
 
-  const handleRetry = useCallback(() => {
-    hasLoadedOnceRef.current = false;
-    fetchRecommendation({ current: true });
-  }, [fetchRecommendation]);
+  // ---------- Typewriter animation with blinking vertical cursor ----------
+  const rawHeadline = recommendation?.headline || "";
 
-  // ---------- Entry animation after data lands ----------
   useEffect(() => {
-    if (!recommendation) return;
+    if (!rawHeadline) {
+      setTypedHeadline("");
+      setIsTyping(false);
+      return undefined;
+    }
 
-    Animated.sequence([
-      Animated.parallel([
-        Animated.timing(headerOpacity, {
-          toValue: 1,
-          duration: 350,
-          useNativeDriver: true,
-        }),
-        Animated.timing(headerTranslateY, {
-          toValue: 0,
-          duration: 400,
-          useNativeDriver: true,
-        }),
-      ]),
-      Animated.parallel([
-        Animated.timing(heroOpacity, {
-          toValue: 1,
-          duration: 400,
-          useNativeDriver: true,
-        }),
-        Animated.timing(heroTranslateY, {
-          toValue: 0,
-          duration: 400,
-          useNativeDriver: true,
-        }),
-      ]),
-      Animated.timing(restOpacity, {
-        toValue: 1,
-        duration: 400,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [
-    recommendation,
-    headerOpacity,
-    headerTranslateY,
-    heroOpacity,
-    heroTranslateY,
-    restOpacity,
-  ]);
+    let active = true;
+    let typeInterval = null;
+    let blinkInterval = null;
 
-  // ---------- Loading ----------
+    const startTyping = (reduceMotion) => {
+      if (!active) return;
+
+      if (reduceMotion) {
+        setTypedHeadline(rawHeadline);
+        setIsTyping(false);
+        return;
+      }
+
+      let index = 0;
+      setTypedHeadline("");
+      setIsTyping(true);
+      setCursorVisible(true);
+
+      blinkInterval = setInterval(() => {
+        setCursorVisible((prev) => !prev);
+      }, 420);
+
+      typeInterval = setInterval(() => {
+        index += 1;
+        setTypedHeadline(rawHeadline.slice(0, index));
+        if (index >= rawHeadline.length) {
+          clearInterval(typeInterval);
+          clearInterval(blinkInterval);
+          setIsTyping(false);
+          setCursorVisible(false);
+        }
+      }, 26);
+    };
+
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then(startTyping)
+      .catch(() => startTyping(false));
+
+    return () => {
+      active = false;
+      if (typeInterval) clearInterval(typeInterval);
+      if (blinkInterval) clearInterval(blinkInterval);
+    };
+  }, [rawHeadline]);
+
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.safe}>
+      <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
         <StatusBar
-          barStyle="dark-content"
-          backgroundColor={COLORS.background}
+          barStyle={theme.bodyStatusBarStyle}
+          backgroundColor={colors.canvas}
         />
-        <ScreenBackground />
+        <AppTopBar />
         <SmartRecommendationSkeleton />
       </SafeAreaView>
     );
   }
 
-  // ---------- No data ----------
   if (!recommendation) {
     return (
-      <SafeAreaView style={styles.safe}>
+      <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
         <StatusBar
-          barStyle="dark-content"
-          backgroundColor={COLORS.background}
+          barStyle={theme.bodyStatusBarStyle}
+          backgroundColor={colors.canvas}
         />
-        <ScreenBackground />
-        <View style={styles.container}>
-          <ScreenHeader
-            title="Recommendations"
-            subtitle="Insights for your current cycle"
-            onMenuPress={openDrawer}
-          />
-          <EmptyState
-            icon="bulb-outline"
-            title="No insights yet"
-            message={
-              loadError ||
-              "Add a reading mid-cycle to unlock personalized recommendations."
-            }
-            actionLabel="Retry"
-            onAction={handleRetry}
-          />
-        </View>
+        <ScrollView contentContainerStyle={styles.scrollContent}>
+          <AppTopBar />
+          <View style={[styles.contentWrap, styles.emptyWrap]}>
+            <Image
+              source={isDark ? NOT_FOUND_DARK : NOT_FOUND_LIGHT}
+              style={styles.emptyImage}
+              resizeMode="contain"
+              accessibilityIgnoresInvertColors
+            />
+            <Text style={styles.emptyTitle} maxFontSizeMultiplier={1.3}>
+              No recommendations yet
+            </Text>
+            <Text style={styles.emptyMessage} maxFontSizeMultiplier={1.35}>
+              {loadError ||
+                "Add a reading mid-cycle to unlock personalized recommendations."}
+            </Text>
+          </View>
+        </ScrollView>
         <ErrorPopup
           visible={errorPopup.visible}
           title={errorPopup.title}
@@ -224,9 +377,7 @@ const SmartRecommendationScreen = ({ navigation, openDrawer }) => {
     );
   }
 
-  // ---------- Full screen ----------
   const {
-    headline,
     suggestions = [],
     unitsSoFar,
     daysElapsed,
@@ -251,180 +402,209 @@ const SmartRecommendationScreen = ({ navigation, openDrawer }) => {
 
   const percentage = percentageVsAverage;
   const isAboveAverage = percentage != null && percentage > 0;
+  const showStatusChange = Boolean(
+    willCrossThreshold && nextStatus && nextThreshold,
+  );
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
-      <ScreenBackground />
+    <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+      <StatusBar
+        barStyle={theme.bodyStatusBarStyle}
+        backgroundColor={colors.canvas}
+      />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* ---------- Header ---------- */}
-        <Animated.View
-          style={{
-            opacity: headerOpacity,
-            transform: [{ translateY: headerTranslateY }],
-          }}
-        >
-          <ScreenHeader
-            title="Recommendations"
-            subtitle="Insights for your current cycle"
-            onMenuPress={openDrawer}
+        {/* 1. Shared top bar */}
+        <AppTopBar />
+
+        {/* 2. Edge-to-edge 16:9 top illustration */}
+        <View style={styles.topHeroWrap}>
+          <Image
+            source={isDark ? TOP_IMAGE_DARK : TOP_IMAGE_LIGHT}
+            style={{ width: windowWidth, height: heroHeight }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
           />
-        </Animated.View>
+        </View>
 
-        {/* ---------- Hero card ---------- */}
-        <Animated.View
-          style={{
-            opacity: heroOpacity,
-            transform: [{ translateY: heroTranslateY }],
-          }}
-        >
-          <View style={styles.heroCard}>
-            {/* Recommendation badge */}
-            <RecommendationBadge />
-
-            {/* Structured headline */}
-            <RecommendationHeadline headline={headline} />
-
-            {/* Status + percentage chips (quiet, below headline) */}
-            <View style={styles.chipRow}>
-              {currentStatus ? (
-                <View style={styles.statusPill}>
-                  <View style={styles.statusDot} />
-                  <Text style={styles.statusText}>{currentStatus}</Text>
-                </View>
-              ) : null}
-
-              {percentage != null ? (
-                <View
-                  style={[
-                    styles.percentPill,
-                    isAboveAverage
-                      ? styles.percentPillBad
-                      : styles.percentPillGood,
-                  ]}
-                >
-                  <Ionicons
-                    name={isAboveAverage ? "trending-up" : "trending-down"}
-                    size={12}
-                    color={isAboveAverage ? COLORS.error : COLORS.success}
-                  />
-                  <Text
-                    style={[
-                      styles.percentText,
-                      {
-                        color: isAboveAverage ? COLORS.error : COLORS.success,
-                      },
-                    ]}
-                  >
-                    {Math.abs(percentage).toFixed(1)}%
+        <View style={styles.contentWrap}>
+          {/* 3. Main Recommendation Card (Typewriter effect) */}
+          <View style={styles.sectionPadded}>
+            <View
+              style={[
+                styles.heroCard,
+                isAboveAverage
+                  ? styles.heroCardNegative
+                  : styles.heroCardPositive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.heroText,
+                  isAboveAverage
+                    ? styles.heroTextNegative
+                    : styles.heroTextPositive,
+                ]}
+                maxFontSizeMultiplier={1.3}
+              >
+                {typedHeadline}
+                {isTyping ? (
+                  <Text style={styles.cursor}>
+                    {cursorVisible ? "|" : " "}
                   </Text>
+                ) : null}
+              </Text>
+
+              {currentStatus || percentage != null ? (
+                <View style={styles.pillRow}>
+                  {currentStatus ? (
+                    <View
+                      style={[
+                        styles.heroPill,
+                        isAboveAverage
+                          ? styles.heroPillNegative
+                          : styles.heroPillPositive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.heroPillText,
+                          isAboveAverage
+                            ? styles.heroPillTextNegative
+                            : styles.heroPillTextPositive,
+                        ]}
+                        maxFontSizeMultiplier={1.25}
+                      >
+                        {currentStatus}
+                      </Text>
+                    </View>
+                  ) : null}
+
+                  {percentage != null ? (
+                    <View
+                      style={[
+                        styles.heroPill,
+                        isAboveAverage
+                          ? styles.heroPillNegative
+                          : styles.heroPillPositive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.heroPillText,
+                          isAboveAverage
+                            ? styles.heroPillTextNegative
+                            : styles.heroPillTextPositive,
+                        ]}
+                        maxFontSizeMultiplier={1.25}
+                      >
+                        {Math.abs(percentage).toFixed(1)}%{" "}
+                        {isAboveAverage ? "above average" : "below average"}
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
               ) : null}
             </View>
-
-            {/* Suggestions */}
-            {suggestions.length > 0 ? (
-              <View style={styles.suggestionsWrap}>
-                {suggestions.map((s, i) => (
-                  <SuggestionRow
-                    key={`${i}-${s}`}
-                    text={s}
-                    isLast={i === suggestions.length - 1}
-                  />
-                ))}
-              </View>
-            ) : null}
-          </View>
-        </Animated.View>
-
-        {/* ---------- Stats grid ---------- */}
-        <Animated.View style={{ opacity: restOpacity }}>
-          <View style={styles.grid}>
-            <View style={styles.gridRow}>
-              <StatTile
-                icon="flash-outline"
-                variant="primary"
-                value={unitsSoFar}
-                unit="units"
-                label="This cycle"
-              />
-              <StatTile
-                icon="speedometer-outline"
-                variant="info"
-                value={dailyRateRounded}
-                unit="units/day"
-                label="Daily pace"
-                caption={
-                  avgDailyRateRounded
-                    ? `vs. ${avgDailyRateRounded} usual`
-                    : null
-                }
-              />
-            </View>
-
-            <View style={styles.gridRow}>
-              <StatTile
-                icon="calendar-outline"
-                variant="warning"
-                value={daysRemaining}
-                unit="days"
-                label="Until next reading"
-                caption={`Day ${daysElapsed} of cycle`}
-              />
-              <StatTile
-                icon="trending-up-outline"
-                variant="solid"
-                value={projectedRounded}
-                unit="units"
-                label="Projected total"
-                caption={
-                  historicalAverage
-                    ? `Avg: ${Math.round(historicalAverage)}`
-                    : null
-                }
-              />
-            </View>
           </View>
 
-          {/* ---------- Status risk banner ---------- */}
-          {willCrossThreshold && nextStatus && nextThreshold ? (
-            <View style={styles.bannerWrap}>
-              <View style={styles.bannerTitleRow}>
-                <Ionicons
-                  name="warning-outline"
-                  size={16}
-                  color={COLORS.warning}
-                />
-                <Text style={styles.bannerTitle}>
-                  On track to change status
+          {/* 5. Horizontally scrollable recommendations list */}
+          {suggestions.length > 0 ? (
+            <View style={styles.stripWrap}>
+              <View style={styles.stripHeader}>
+                <Text style={styles.sectionTitle} maxFontSizeMultiplier={1.3}>
+                  Recommendations
                 </Text>
               </View>
-              <StatusRiskBanner
-                currentStatus={currentStatus}
-                nextStatus={nextStatus}
-                nextThreshold={nextThreshold}
-                projectedMonthUnits={projectedMonthUnits}
-              />
+
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                decelerationRate="fast"
+                snapToInterval={TIP_CARD_WIDTH + TIP_CARD_GAP}
+                snapToAlignment="start"
+                contentContainerStyle={styles.stripContent}
+              >
+                {suggestions.map((tip, index) => (
+                  <View key={`${index}-${tip}`} style={styles.tipCard}>
+                    <Text style={styles.tipIndex} maxFontSizeMultiplier={1.25}>
+                      {String(index + 1).padStart(2, "0")}
+                    </Text>
+                    <Text style={styles.tipText} maxFontSizeMultiplier={1.35}>
+                      {tip}
+                    </Text>
+                  </View>
+                ))}
+              </ScrollView>
             </View>
           ) : null}
 
-          {/* ---------- Bill impact ---------- */}
-          {billImpact ? (
-            <SectionCard title="Bill Impact">
-              <BillImpactCard
-                currentBillAtCurrentStatus={
-                  billImpact.currentBillAtCurrentStatus
-                }
-                projectedBillAtNextStatus={billImpact.projectedBillAtNextStatus}
-                difference={billImpact.difference}
-              />
-            </SectionCard>
+          {/* 6. Monthly statistics infinite center-focus carousel */}
+          <MonthlyStatsCarousel
+            items={[
+              {
+                label: "This cycle",
+                value: unitsSoFar ?? 0,
+                unit: "units",
+                tone: "primary",
+              },
+              {
+                label: "Daily pace",
+                value: dailyRateRounded,
+                unit: "units/day",
+                caption: avgDailyRateRounded
+                  ? `Usual ${avgDailyRateRounded}/day`
+                  : null,
+                tone: isAboveAverage ? "error" : "primary",
+              },
+              {
+                label: "Until next reading",
+                value: daysRemaining ?? 0,
+                unit: "days",
+                caption: `Day ${daysElapsed ?? 0} of cycle`,
+                tone: "warning",
+              },
+              {
+                label: "Projected total",
+                value: projectedRounded,
+                unit: "units",
+                caption: historicalAverage
+                  ? `Avg ${Math.round(historicalAverage)} units`
+                  : null,
+                tone: isAboveAverage ? "error" : "primary",
+              },
+            ]}
+          />
+
+          {/* 7. Status change & bill impact */}
+          {showStatusChange || billImpact ? (
+            <View style={styles.impactSection}>
+              {showStatusChange ? (
+                <StatusRiskBanner
+                  currentStatus={currentStatus}
+                  nextStatus={nextStatus}
+                  nextThreshold={nextThreshold}
+                  projectedMonthUnits={projectedMonthUnits}
+                />
+              ) : null}
+
+              {billImpact ? (
+                <BillImpactCard
+                  currentBillAtCurrentStatus={
+                    billImpact.currentBillAtCurrentStatus
+                  }
+                  projectedBillAtNextStatus={
+                    billImpact.projectedBillAtNextStatus
+                  }
+                  difference={billImpact.difference}
+                />
+              ) : null}
+            </View>
           ) : null}
-        </Animated.View>
+        </View>
       </ScrollView>
 
       <ErrorPopup
@@ -436,121 +616,5 @@ const SmartRecommendationScreen = ({ navigation, openDrawer }) => {
     </SafeAreaView>
   );
 };
-
-const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  container: {
-    flex: 1,
-    paddingHorizontal: SPACING.xl,
-    paddingTop: SPACING.xl,
-  },
-  scrollContent: {
-    paddingHorizontal: SPACING.xl,
-    paddingTop: SPACING.xl,
-    paddingBottom: SPACING.xxxl,
-  },
-
-  // ---------- Hero card ----------
-  heroCard: {
-    backgroundColor: COLORS.cardBackground,
-    borderRadius: BORDER_RADIUS.xl,
-    padding: SPACING.lg,
-    marginBottom: SPACING.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    ...SHADOWS.medium,
-  },
-  chipRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: SPACING.xs,
-    marginBottom: SPACING.md,
-    flexWrap: "wrap",
-  },
-  statusPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: 4,
-    borderRadius: BORDER_RADIUS.circle,
-    backgroundColor: COLORS.white,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  statusDot: {
-    width: 6,
-    height: 6,
-    borderRadius: BORDER_RADIUS.circle,
-    backgroundColor: COLORS.primary,
-  },
-  statusText: {
-    fontSize: 10,
-    fontWeight: TYPOGRAPHY.weights.bold,
-    color: COLORS.textPrimary,
-    letterSpacing: 0.4,
-    textTransform: "uppercase",
-  },
-  percentPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: 4,
-    borderRadius: BORDER_RADIUS.circle,
-    borderWidth: 1,
-  },
-  percentPillBad: {
-    backgroundColor: "#FDECEA",
-    borderColor: "#F5C6C2",
-  },
-  percentPillGood: {
-    backgroundColor: "#E8F8EE",
-    borderColor: "#A8DCBB",
-  },
-  percentText: {
-    fontSize: 11,
-    fontWeight: TYPOGRAPHY.weights.bold,
-    letterSpacing: 0.2,
-  },
-  suggestionsWrap: {
-    marginTop: SPACING.xs,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-    paddingTop: SPACING.xs,
-  },
-
-  // ---------- Stats grid ----------
-  grid: {
-    gap: SPACING.sm,
-    marginBottom: SPACING.md,
-  },
-  gridRow: {
-    flexDirection: "row",
-    gap: SPACING.sm,
-  },
-
-  // ---------- Banner wrap ----------
-  bannerWrap: {
-    marginBottom: SPACING.md,
-  },
-  bannerTitleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: SPACING.xs,
-    marginBottom: SPACING.xs,
-    paddingHorizontal: SPACING.xxs,
-  },
-  bannerTitle: {
-    fontSize: TYPOGRAPHY.sizes.sm,
-    fontWeight: TYPOGRAPHY.weights.bold,
-    color: COLORS.warning,
-    letterSpacing: 0.2,
-    textTransform: "uppercase",
-  },
-});
 
 export default SmartRecommendationScreen;

@@ -1,19 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import {
   View,
-  StyleSheet,
+  Text,
+  Image,
   ScrollView,
-  Animated,
   StatusBar,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { COLORS, SPACING, BORDER_RADIUS, SHADOWS } from "../Theme/colors";
-
-import AuthHeader from "../Auth/Components/AuthHeader";
+import { useTheme, useThemedStyles } from "../Theme";
+import AppTopBar from "../Common/Components/AppTopBar";
 import InfoBanner from "../Auth/Components/InfoBanner";
 import PrimaryButton from "../Common/Components/PrimaryButton";
-import ScreenBackground from "../Common/Components/ScreenBackground";
 import ErrorPopup from "../Common/Components/ErrorPopup";
 import EmptyState from "../Common/Components/EmptyState";
 
@@ -27,7 +26,75 @@ import apiClient, { getDisplayMessage } from "../Config/apiClient";
 import { API_ENDPOINTS } from "../Config/ApiEndpoint";
 import { validateBillImage, imageToFormPart } from "./Utils/validateBillImage";
 
-const BillDataScreen = ({ navigation }) => {
+const TOP_IMAGE_LIGHT = require("./Top-Image.png");
+const TOP_IMAGE_DARK = require("./Top-Image-dark.png");
+
+const createStyles = (theme) => {
+  const { colors, spacing } = theme;
+  return {
+    safe: {
+      flex: 1,
+      backgroundColor: colors.canvas,
+    },
+    scrollContent: {
+      flexGrow: 1,
+      paddingBottom: spacing.xxl,
+    },
+    topHeroWrap: {
+      width: "100%",
+      backgroundColor: colors.canvas,
+      marginTop: 0,
+      marginBottom: spacing.md,
+    },
+    contentWrap: {
+      width: "100%",
+      maxWidth: 460,
+      alignSelf: "center",
+      paddingHorizontal: spacing.lg,
+    },
+    formCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: spacing.xl,
+    },
+    submitButton: {
+      marginTop: spacing.lg,
+      borderRadius: 16,
+    },
+    cycleExpiredWrap: {
+      flex: 1,
+      justifyContent: "center",
+      paddingHorizontal: spacing.lg,
+    },
+    noticeCard: {
+      backgroundColor: "transparent",
+      borderWidth: 1.5,
+      borderColor: colors.primary,
+      borderRadius: 20,
+      padding: spacing.lg,
+      marginBottom: spacing.lg,
+    },
+    noticeText: {
+      ...theme.typography.bodySm,
+      color: colors.text,
+      textAlign: "center",
+    },
+  };
+};
+
+const BillDataScreen = ({ navigation, route }) => {
+  const { theme, colors, isDark } = useTheme();
+  const styles = useThemedStyles(createStyles);
+  const { width: windowWidth } = useWindowDimensions();
+  const heroHeight = Math.round(windowWidth * (9 / 16));
+
+  // Opened by the global 403 handler when a year has passed: Continue must
+  // send ?oneYearPassed=true. Normal flows omit it (server defaults to false).
+  const oneYearPassed = route?.params?.oneYearPassed === true;
+  const notice = route?.params?.notice || "";
+
   // ---------- Selections ----------
   const [selectedDisco, setSelectedDisco] = useState(null);
   const [selectedStatus, setSelectedStatus] = useState(null);
@@ -72,43 +139,13 @@ const BillDataScreen = ({ navigation }) => {
     setErrorPopup({ visible: false, title: "", message: "" });
   };
 
-  // ---------- Page animations ----------
-  const headerTranslateY = useRef(new Animated.Value(-30)).current;
-  const headerOpacity = useRef(new Animated.Value(0)).current;
-  const formTranslateY = useRef(new Animated.Value(40)).current;
-  const formOpacity = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    Animated.sequence([
-      Animated.parallel([
-        Animated.timing(headerTranslateY, {
-          toValue: 0,
-          duration: 450,
-          useNativeDriver: true,
-        }),
-        Animated.timing(headerOpacity, {
-          toValue: 1,
-          duration: 450,
-          useNativeDriver: true,
-        }),
-      ]),
-      Animated.parallel([
-        Animated.timing(formTranslateY, {
-          toValue: 0,
-          duration: 450,
-          useNativeDriver: true,
-        }),
-        Animated.timing(formOpacity, {
-          toValue: 1,
-          duration: 450,
-          useNativeDriver: true,
-        }),
-      ]),
-    ]).start();
-  }, [headerTranslateY, headerOpacity, formTranslateY, formOpacity]);
-
   // ---------- On mount: check if bill data already exists ----------
   useEffect(() => {
+    if (oneYearPassed) {
+      setIsCheckingExistence(false);
+      return undefined;
+    }
+
     let isMounted = true;
 
     const checkBillDataExistence = async () => {
@@ -117,22 +154,12 @@ const BillDataScreen = ({ navigation }) => {
 
         if (!isMounted) return;
 
-        // ---- Auth errors during logout are expected — ignore silently ----
-        // If the user logged out while this request was in flight, the token
-        // is already cleared. Don't navigate, don't show anything.
         if (result.status === 401 || result.status === 422) {
           return;
         }
 
-        // ---- Billing cycle expired: do not show initial onboarding form ----
-        if (result.status === 403 && result.code === "BILLING_CYCLE_EXPIRED") {
-          setCycleExpiredMessage(
-            getDisplayMessage(
-              result,
-              "Your billing cycle has expired. Please update your billing cycle data to continue.",
-            ),
-          );
-          setIsCheckingExistence(false);
+        // Billing cycle expired: the global 403 handler navigates away.
+        if (result.status === 403 && typeof result.oneYearPassed === "boolean") {
           return;
         }
 
@@ -140,52 +167,32 @@ const BillDataScreen = ({ navigation }) => {
 
         if (hasBillData) {
           if (navigation?.replace) {
-            navigation.replace("DashboardScreen", {
-              billData: result.data,
+            navigation.replace("MainTabs", {
+              screen: "DashboardScreen",
+              params: { billData: result.data },
             });
           } else {
-            navigation?.navigate?.("DashboardScreen", {
-              billData: result.data,
+            navigation?.navigate?.("MainTabs", {
+              screen: "DashboardScreen",
+              params: { billData: result.data },
             });
           }
           return;
         }
 
-        // No bill data — reveal the form
         setIsCheckingExistence(false);
       } catch {
         if (!isMounted) return;
-        // On any error, default to showing the form so the user can proceed
         setIsCheckingExistence(false);
       }
     };
 
     checkBillDataExistence();
 
-    // ---------- Render: billing cycle expired notice ----------
-  if (cycleExpiredMessage) {
-    return (
-      <SafeAreaView style={styles.safe}>
-        <StatusBar
-          barStyle="dark-content"
-          backgroundColor={COLORS.background}
-        />
-        <ScreenBackground />
-        <View style={styles.cycleExpiredWrap}>
-          <EmptyState
-            icon="calendar-outline"
-            title="Billing Cycle Expired"
-            message={cycleExpiredMessage}
-          />
-        </View>
-      </SafeAreaView>
-    );
-  }
-
-  return () => {
+    return () => {
       isMounted = false;
     };
-  }, [navigation]);
+  }, [navigation, oneYearPassed]);
 
   // ---------- Clear helpers ----------
   const clearError = (field) =>
@@ -235,7 +242,6 @@ const BillDataScreen = ({ navigation }) => {
 
   // ---------- Submit ----------
   const handleContinue = async () => {
-    // 1) Required fields
     const nextErrors = validate();
     if (Object.values(nextErrors).some(Boolean)) {
       setErrors(nextErrors);
@@ -246,7 +252,6 @@ const BillDataScreen = ({ navigation }) => {
       return;
     }
 
-    // 2) Image format + size check
     const imageCheck = validateBillImage(billImage);
     if (!imageCheck.valid) {
       setErrors((prev) => ({ ...prev, image: imageCheck.message }));
@@ -254,13 +259,11 @@ const BillDataScreen = ({ navigation }) => {
       return;
     }
 
-    // 3) Reset + loading
     setErrors({ disco: "", status: "", phase: "", image: "" });
     setIsLoading(true);
     setBanner({ type: null, message: "" });
 
     try {
-      // 4) Build FormData
       const formData = new FormData();
       formData.append("disco", selectedDisco);
       formData.append("status", selectedStatus);
@@ -269,15 +272,20 @@ const BillDataScreen = ({ navigation }) => {
       const filePart = await imageToFormPart(billImage);
       formData.append("billImage", filePart);
 
-      // 5) Send request — token auto-attached by apiClient
       const result = await apiClient.postForm(
-        API_ENDPOINTS.BILL.BILL_DATA,
+        oneYearPassed
+          ? `${API_ENDPOINTS.BILL.BILL_DATA}?oneYearPassed=true`
+          : API_ENDPOINTS.BILL.BILL_DATA,
         formData,
       );
 
       setIsLoading(false);
 
-      // 6a) Backend error — show popup
+      // Billing cycle expired: the global 403 handler navigates away.
+      if (result.status === 403 && typeof result.oneYearPassed === "boolean") {
+        return;
+      }
+
       if (!result.success) {
         let fallback = "Something went wrong. Please try again.";
 
@@ -294,17 +302,19 @@ const BillDataScreen = ({ navigation }) => {
         return;
       }
 
-      // 6b) Success → go to Dashboard
       setBanner({
         type: "success",
         message: "Bill data saved successfully.",
       });
 
       redirectTimerRef.current = setTimeout(() => {
-        if (navigation?.replace) navigation.replace("DashboardScreen");
-        else navigation?.navigate?.("DashboardScreen");
+        if (navigation?.replace) {
+          navigation.replace("MainTabs", { screen: "DashboardScreen" });
+        } else {
+          navigation?.navigate?.("MainTabs", { screen: "DashboardScreen" });
+        }
       }, 1200);
-    } catch (err) {
+    } catch {
       setIsLoading(false);
       showErrorPopup(
         "Unexpected Error",
@@ -313,32 +323,28 @@ const BillDataScreen = ({ navigation }) => {
     }
   };
 
-  // ---------- Render: existence-check loading state ----------
   if (isCheckingExistence) {
     return (
-      <SafeAreaView style={styles.safe}>
+      <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
         <StatusBar
-          barStyle="dark-content"
-          backgroundColor={COLORS.background}
+          barStyle={theme.bodyStatusBarStyle}
+          backgroundColor={colors.canvas}
         />
-        <ScreenBackground />
         <DashboardSkeleton />
       </SafeAreaView>
     );
   }
 
-  // ---------- Render: billing cycle expired notice ----------
   if (cycleExpiredMessage) {
     return (
-      <SafeAreaView style={styles.safe}>
+      <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
         <StatusBar
-          barStyle="dark-content"
-          backgroundColor={COLORS.background}
+          barStyle={theme.bodyStatusBarStyle}
+          backgroundColor={colors.canvas}
         />
-        <ScreenBackground />
+        <AppTopBar />
         <View style={styles.cycleExpiredWrap}>
           <EmptyState
-            icon="calendar-outline"
             title="Billing Cycle Expired"
             message={cycleExpiredMessage}
           />
@@ -348,44 +354,38 @@ const BillDataScreen = ({ navigation }) => {
   }
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="dark-content" backgroundColor={COLORS.background} />
-
-      <ScreenBackground />
+    <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+      <StatusBar
+        barStyle={theme.bodyStatusBarStyle}
+        backgroundColor={colors.canvas}
+      />
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.contentWrap}>
-          {/* ---------- Header ---------- */}
-          <Animated.View
-            style={[
-              styles.headerWrap,
-              {
-                opacity: headerOpacity,
-                transform: [{ translateY: headerTranslateY }],
-              },
-            ]}
-          >
-            <AuthHeader
-              iconName="document-text-outline"
-              title="Bill Details"
-              subtitle="Tell us about your connection so we can calculate your bill accurately."
-            />
-          </Animated.View>
+        <AppTopBar />
 
-          {/* ---------- Form Card ---------- */}
-          <Animated.View
-            style={[
-              styles.formCard,
-              {
-                opacity: formOpacity,
-                transform: [{ translateY: formTranslateY }],
-              },
-            ]}
-          >
+        <View style={styles.topHeroWrap}>
+          <Image
+            source={isDark ? TOP_IMAGE_DARK : TOP_IMAGE_LIGHT}
+            style={{ width: windowWidth, height: heroHeight }}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
+        </View>
+
+        <View style={styles.contentWrap}>
+          {oneYearPassed && notice ? (
+            <View style={styles.noticeCard}>
+              <Text style={styles.noticeText} maxFontSizeMultiplier={1.35}>
+                {notice}
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={styles.formCard}>
             <InfoBanner
               type={banner.type}
               message={banner.message}
@@ -416,19 +416,17 @@ const BillDataScreen = ({ navigation }) => {
               onRemove={handleRemoveImage}
               error={errors.image}
             />
+          </View>
 
-            <PrimaryButton
-              title="Continue"
-              onPress={handleContinue}
-              iconName="arrow-forward"
-              loading={isLoading}
-              style={styles.submitButton}
-            />
-          </Animated.View>
+          <PrimaryButton
+            title="Continue"
+            onPress={handleContinue}
+            loading={isLoading}
+            style={styles.submitButton}
+          />
         </View>
       </ScrollView>
 
-      {/* ---------- Backend error popup ---------- */}
       <ErrorPopup
         visible={errorPopup.visible}
         title={errorPopup.title}
@@ -438,40 +436,5 @@ const BillDataScreen = ({ navigation }) => {
     </SafeAreaView>
   );
 };
-
-const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: SPACING.xl,
-    paddingTop: SPACING.xl,
-    paddingBottom: SPACING.xxxl,
-  },
-  contentWrap: {
-    width: "100%",
-    maxWidth: 440,
-    alignSelf: "center",
-  },
-  headerWrap: {
-    marginBottom: SPACING.lg,
-  },
-  formCard: {
-    backgroundColor: COLORS.cardBackground,
-    borderRadius: BORDER_RADIUS.xl,
-    padding: SPACING.xl,
-    ...SHADOWS.medium,
-  },
-  submitButton: {
-    marginTop: SPACING.xs,
-  },
-  cycleExpiredWrap: {
-    flex: 1,
-    justifyContent: "center",
-    paddingHorizontal: SPACING.xl,
-  },
-});
 
 export default BillDataScreen;

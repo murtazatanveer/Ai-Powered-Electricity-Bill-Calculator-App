@@ -85,11 +85,11 @@ def buildUpdatedCycleData(
         if reading < minAllowed:
             if idx == 0:
                 return None, (
-                    f"The reading you entered for {month} ({reading}) is lower than your last saved reading ({minAllowed}). Please double-check and try again."
+                    f"The reading you entered for {month} {reading} is lower than your last saved reading {minAllowed}. Please double-check and try again."
                 )
             prevMonth = requiredMonths[idx - 1]
             return None, (
-                f"The reading you entered for {month} ({reading}) is lower than your {prevMonth} reading ({minAllowed}). Please double-check and try again."
+                f"The reading you entered for {month} {reading} is lower than your {prevMonth} reading {minAllowed}. Please double-check and try again."
             )
         minAllowed = reading
 

@@ -127,11 +127,15 @@ async def handleCalculateBill(bill: BillCalculation, decoded: dict) -> JSONRespo
 
 
 
-async def handleGetReadings(decoded: dict, limit: int = 50) -> JSONResponse:
+async def handleGetReadings(
+    decoded: dict,
+    limit: int = 5,
+    lastDocId: str | None = None,
+) -> JSONResponse:
     try:
         uid = decoded["uid"]
 
-        readings = await getReadingsByUid(uid, limit=limit)
+        readings = await getReadingsByUid(uid, limit=limit, lastDocId=lastDocId)
 
         return successResponse(
         200,
