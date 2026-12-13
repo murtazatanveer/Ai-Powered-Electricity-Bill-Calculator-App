@@ -183,7 +183,7 @@ DashboardScreen, ReadingsScreen, SplashScreen, and Layout are examples of projec
   - **Endpoints:** `POST /bill-data/months-cycle-data/manual` or `POST /bill-data/months-cycle-data/image`.
   - **Internal Flow:** Dynamically renders inputs for `requiredMonths` from the `403` response. Strict mutual exclusion: typing in any monthly field disables `BillImagePicker`; selecting an image disables all monthly inputs.
   - **Error/Edge Cases:** Sequential client-side validation; server errors shown in blurred `ErrorPopup`.
-- **Basic Layout Description:** `AppTopBar`, full-width `16:9` theme-aware top image, rounded card with cumulative meter-reading inputs (`Meter reading at the end of {Month Year}`), `OR` divider, `BillImagePicker` (`Recent Bill Image`), and green rounded `Submit Monthly Readings` button.
+- **Basic Layout Description:** `AppTopBar`, full-width `16:9` theme-aware top image, then two separate rounded cards: (1) `Missing Monthly Readings` heading + notice message card, and (2) meter readings card with the hint, cumulative meter-reading inputs (`Meter reading at the end of {Month Year}`), `OR` divider, `BillImagePicker` (`Recent Bill Image`), and the feedback banner; green rounded `Submit Monthly Readings` button below both cards.
 
 #### 9. `DashboardScreen`
 - **Basic Description:** Home tab displaying the user's current bill profile, meter/tariff summary, and 12-month billing history.

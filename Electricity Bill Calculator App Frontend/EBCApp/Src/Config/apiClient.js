@@ -46,15 +46,53 @@ const notifyUnauthorized = () => {
   });
 };
 
+const formatRetryAfter = (seconds) => {
+  if (seconds == null) return null;
+  if (seconds < 60) {
+    return `${seconds} second${seconds === 1 ? "" : "s"}`;
+  }
+  const minutes = Math.ceil(seconds / 60);
+  return `${minutes} minute${minutes === 1 ? "" : "s"}`;
+};
+
 /**
  * Returns the server's message ONLY when `result.displayUi === true` and
  * `result.message` is a non-empty string. For client-side network failures
- * (`status === 0`), returns `NETWORK_ERROR_MESSAGE`. Otherwise returns
- * `fallback`.
+ * (`status === 0`), returns `NETWORK_ERROR_MESSAGE`. For HTTP 429 it returns a
+ * wait-time message built from the `retry-after` header (or the server message
+ * when no header is present). Otherwise returns `fallback`.
  */
+/**
+ * Maps common HTTP status codes to consistent, user-friendly ErrorPopup titles.
+ */
+export const getErrorTitle = (status, fallback = "Request Failed") => {
+  if (status === 401) return "Session Expired";
+  if (status === 409) return "Conflict";
+  if (status === 413) return "Image Too Large";
+  if (status === 415) return "Unsupported Image";
+  if (status === 422) return "Invalid Details";
+  if (status === 500) return "Server Error";
+  if (status === 0) return "Network Error";
+  return fallback;
+};
+
 export const getDisplayMessage = (result, fallback) => {
   if (result?.status === 0) {
     return NETWORK_ERROR_MESSAGE;
+  }
+  if (result?.status === 429) {
+    const wait = formatRetryAfter(result.retryAfter);
+    if (wait) {
+      return `Too many requests. Please try again in ${wait}.`;
+    }
+    if (
+      result?.displayUi === true &&
+      typeof result.message === "string" &&
+      result.message.trim()
+    ) {
+      return result.message;
+    }
+    return "Too many requests. Please wait a moment and try again.";
   }
   if (
     result?.displayUi === true &&
@@ -213,13 +251,16 @@ const executeRequest = async ({
   timeoutMs,
 }) => {
   const url = buildUrl(path);
-  const token = await getFreshToken(false);
+  const isBackendUrl = url.startsWith(apiEndPoint);
+  const token = isBackendUrl ? await getFreshToken(false) : null;
 
   const buildHeaders = (authTokenValue) => {
     const headers = isForm
       ? { ...extraHeaders }
       : { "Content-Type": "application/json", ...extraHeaders };
-    if (authTokenValue) headers.authToken = `Bearer_${authTokenValue}`;
+    if (isBackendUrl && authTokenValue) {
+      headers.authToken = `Bearer_${authTokenValue}`;
+    }
     return headers;
   };
 
@@ -237,7 +278,7 @@ const executeRequest = async ({
     );
 
     // If an authenticated request got 401, retry once with a force-refreshed token
-    if (response.status === 401 && token && auth?.currentUser) {
+    if (response.status === 401 && isBackendUrl && auth?.currentUser) {
       const refreshedToken = await getFreshToken(true);
       if (refreshedToken) {
         response = await fetchWithTimeout(

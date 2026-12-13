@@ -1,4 +1,3 @@
-import { useCallback, useEffect, useState } from "react";
 import {
   View,
   Text,
@@ -6,26 +5,26 @@ import {
   Platform,
   ScrollView,
   StatusBar,
-  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useTheme, useThemedStyles } from "../Theme";
 import AppTopBar from "../Common/Components/AppTopBar";
 import InfoBanner from "../Auth/Components/InfoBanner";
+import useHeroDimensions from "../Common/Hooks/useHeroDimensions";
 
 import TariffCategoryCarousel from "./Components/TariffCategoryCarousel";
 import TariffRatesSkeleton from "./Components/TariffRatesSkeleton";
+import useTariffRatesScreen from "./Hooks/useTariffRatesScreen";
 
-import apiClient, { getDisplayMessage } from "../Config/apiClient";
-import { API_ENDPOINTS } from "../Config/ApiEndpoint";
+import { formatOrdinalDate } from "../DashboardScreen/Utils/formatNextReadingDate";
 
-const TOP_IMAGE_LIGHT = require("./Top-Image.png");
-const TOP_IMAGE_DARK = require("./Top-Image-dark.png");
-const NEPRA_IMAGE_LIGHT = require("./Nepra.png");
-const NEPRA_IMAGE_DARK = require("./Nepra-dark.png");
-const NOT_FOUND_LIGHT = require("../SmartRecommendationScreen/NotFound.png");
-const NOT_FOUND_DARK = require("../SmartRecommendationScreen/NotFound-dark.png");
+const TOP_IMAGE_LIGHT = require("./assets/Top-Image.png");
+const TOP_IMAGE_DARK = require("./assets/Top-Image-dark.png");
+const NEPRA_IMAGE_LIGHT = require("./assets/Nepra.png");
+const NEPRA_IMAGE_DARK = require("./assets/Nepra-dark.png");
+const NOT_FOUND_LIGHT = require("../SmartRecommendationScreen/assets/NotFound.png");
+const NOT_FOUND_DARK = require("../SmartRecommendationScreen/assets/NotFound-dark.png");
 
 const createStyles = (theme) => {
   const { colors, spacing, typography, fonts } = theme;
@@ -42,7 +41,28 @@ const createStyles = (theme) => {
       width: "100%",
       backgroundColor: colors.canvas,
       marginTop: 0,
-      marginBottom: spacing.md,
+      marginBottom: 0,
+    },
+    updatedBadgeWrap: {
+      width: "100%",
+      maxWidth: 560,
+      alignSelf: "center",
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.md,
+      alignItems: "flex-start",
+      justifyContent: "center",
+    },
+    updatedBadge: {
+      backgroundColor: "#9A6700",
+      borderRadius: 999,
+      paddingHorizontal: 12,
+      paddingVertical: 5,
+    },
+    updatedBadgeText: {
+      fontFamily: fonts.bold,
+      fontSize: 12,
+      lineHeight: 16,
+      color: colors.white,
     },
     contentWrap: {
       width: "100%",
@@ -120,53 +140,12 @@ const createStyles = (theme) => {
 const TariffRatesScreen = () => {
   const { theme, colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
-  const { width: windowWidth } = useWindowDimensions();
-  const heroHeight = Math.round(windowWidth * (9 / 16));
+  const { windowWidth, heroHeight } = useHeroDimensions();
   const nepraWidth = Math.round(windowWidth * 0.55);
   const nepraHeight = Math.round(nepraWidth * (9 / 16));
 
-  const [tariff, setTariff] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
-
-  const fetchTariff = useCallback(async (activeRef = { current: true }) => {
-    setIsLoading(true);
-    setLoadError("");
-
-    try {
-      const result = await apiClient.get(API_ENDPOINTS.TARIFF.GET_RATES);
-
-      if (!activeRef.current) return;
-
-      if (result.status === 401 || result.status === 422) {
-        return;
-      }
-
-      if (result.success && result.status === 200 && result.data) {
-        setTariff(result.data);
-      } else {
-        setLoadError(
-          getDisplayMessage(
-            result,
-            "Could not load tariff rates. Please try again.",
-          ),
-        );
-      }
-    } catch {
-      if (!activeRef.current) return;
-      setLoadError("Could not load tariff rates. Please try again.");
-    } finally {
-      if (activeRef.current) setIsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const activeRef = { current: true };
-    fetchTariff(activeRef);
-    return () => {
-      activeRef.current = false;
-    };
-  }, [fetchTariff]);
+  const { tariff, categories, isLoading, loadError, setLoadError } =
+    useTariffRatesScreen();
 
   if (isLoading) {
     return (
@@ -180,14 +159,6 @@ const TariffRatesScreen = () => {
       </SafeAreaView>
     );
   }
-
-  const categories = tariff
-    ? [
-        { key: "lifeline", slabs: tariff.lifeline || [] },
-        { key: "protected", slabs: tariff.protected || [] },
-        { key: "unprotected", slabs: tariff.unprotected || [] },
-      ].filter((c) => c.slabs.length > 0)
-    : [];
 
   if (!tariff || categories.length === 0) {
     return (
@@ -217,6 +188,8 @@ const TariffRatesScreen = () => {
     );
   }
 
+  const lastUpdatedLabel = formatOrdinalDate(tariff?.updatedAt);
+
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
       <StatusBar
@@ -238,6 +211,16 @@ const TariffRatesScreen = () => {
             accessibilityIgnoresInvertColors
           />
         </View>
+
+        {lastUpdatedLabel ? (
+          <View style={styles.updatedBadgeWrap}>
+            <View style={styles.updatedBadge}>
+              <Text style={styles.updatedBadgeText} maxFontSizeMultiplier={1.25}>
+                {`Last Updated ${lastUpdatedLabel}`}
+              </Text>
+            </View>
+          </View>
+        ) : null}
 
         <View style={styles.contentWrap}>
           {loadError ? (

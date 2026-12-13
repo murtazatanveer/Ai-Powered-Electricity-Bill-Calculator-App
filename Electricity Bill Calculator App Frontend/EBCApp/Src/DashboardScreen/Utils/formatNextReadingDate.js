@@ -50,3 +50,17 @@ export const formatNextReadingDate = (readingDay, now = new Date()) => {
 
   return `${clampedDay}${getOrdinalSuffix(clampedDay)} ${SHORT_MONTHS[month]} ${year}`;
 };
+
+/**
+ * Formats an ISO timestamp or Date value into "13th Dec 2026".
+ * Returns "" if missing or invalid.
+ */
+export const formatOrdinalDate = (dateValue) => {
+  if (!dateValue) return "";
+  const parsed = dateValue instanceof Date ? dateValue : new Date(dateValue);
+  if (Number.isNaN(parsed.getTime())) return "";
+  const day = parsed.getDate();
+  const month = SHORT_MONTHS[parsed.getMonth()];
+  const year = parsed.getFullYear();
+  return `${day}${getOrdinalSuffix(day)} ${month} ${year}`;
+};

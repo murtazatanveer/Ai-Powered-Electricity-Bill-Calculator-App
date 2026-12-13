@@ -99,7 +99,9 @@ const BillResultCard = ({ bill, animationKey = 0 }) => {
   const styles = useThemedStyles(createStyles);
   const [cardHeight, setCardHeight] = useState(DEFAULT_CARD_HEIGHT);
 
-  const fillTranslateY = useRef(new Animated.Value(DEFAULT_CARD_HEIGHT)).current;
+  const fillTranslateY = useRef(
+    new Animated.Value(DEFAULT_CARD_HEIGHT),
+  ).current;
   const waveShift = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {

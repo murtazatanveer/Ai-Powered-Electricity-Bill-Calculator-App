@@ -18,7 +18,10 @@
         "foregroundImage": "./assets/splash-icon.png",
         "backgroundImage": "./assets/splash-icon.png",
         "monochromeImage": "./assets/splash-icon.png"
-      }
+      },
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/splash-icon.png"
@@ -26,9 +29,15 @@
     "plugins": [
       "expo-secure-store",
       "expo-image-picker",
-      "expo-status-bar",
       "expo-font",
-      "expo-web-browser"
-    ]
+      "expo-web-browser",
+      "expo-image"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "6eff6dd6-7b3c-4cad-b38f-04356dc78392"
+      }
+    },
+    "owner": "murtaza488"
   }
 }

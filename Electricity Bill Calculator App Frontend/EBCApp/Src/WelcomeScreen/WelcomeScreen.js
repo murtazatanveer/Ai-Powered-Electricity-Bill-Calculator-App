@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -6,8 +5,6 @@ import {
   ActivityIndicator,
   StatusBar,
   Animated,
-  Easing,
-  AccessibilityInfo,
 } from "react-native";
 import {
   SafeAreaView,
@@ -17,8 +14,7 @@ import { useTheme, useThemedStyles } from "../Theme";
 import BrandHeader from "../Common/Components/BrandHeader";
 import InfoBanner from "../Auth/Components/InfoBanner";
 import { EmailLogoIcon, GoogleLogoIcon } from "./Components/AuthBrandIcons";
-
-import useGoogleSignInFlow from "../Auth/Hooks/useGoogleSignInFlow";
+import useWelcomeScreen from "./Hooks/useWelcomeScreen";
 
 const createStyles = (theme) => {
   const { colors, spacing, radius, typography } = theme;
@@ -98,70 +94,15 @@ const WelcomeScreen = ({ navigation }) => {
   const { theme, colors, isDark, spacing } = useTheme();
   const styles = useThemedStyles(createStyles);
 
-  const bottomBarSlide = useRef(new Animated.Value(0)).current;
-  const contentFade = useRef(new Animated.Value(0)).current;
-
-  const [banner, setBanner] = useState({ type: null, message: "" });
-
-  const { handleGoogleSignIn: handleContinueWithGoogle, isGoogleLoading } =
-    useGoogleSignInFlow({
-      navigation,
-      onError: (message) => setBanner({ type: "error", message }),
-      onClearError: () => setBanner({ type: null, message: "" }),
-    });
-
-  useEffect(() => {
-    let active = true;
-
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then((reduceMotion) => {
-        if (!active) return;
-
-        if (reduceMotion) {
-          bottomBarSlide.setValue(1);
-          contentFade.setValue(1);
-          return;
-        }
-
-        Animated.timing(bottomBarSlide, {
-          toValue: 1,
-          duration: 1000,
-          useNativeDriver: true,
-          easing: Easing.out(Easing.cubic),
-        }).start();
-
-        Animated.timing(contentFade, {
-          toValue: 1,
-          duration: 500,
-          delay: 550,
-          useNativeDriver: true,
-        }).start();
-      })
-      .catch(() => {
-        if (!active) return;
-        Animated.timing(bottomBarSlide, {
-          toValue: 1,
-          duration: 1000,
-          useNativeDriver: true,
-          easing: Easing.out(Easing.cubic),
-        }).start();
-
-        Animated.timing(contentFade, {
-          toValue: 1,
-          duration: 500,
-          delay: 550,
-          useNativeDriver: true,
-        }).start();
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [bottomBarSlide, contentFade]);
-
-  const handleContinueWithEmail = () => {
-    navigation?.navigate("SignUpScreen");
-  };
+  const {
+    bottomBarSlide,
+    contentFade,
+    banner,
+    isGoogleLoading,
+    handleContinueWithGoogle,
+    handleContinueWithEmail,
+    hideBanner,
+  } = useWelcomeScreen({ navigation });
 
   const translateY = bottomBarSlide.interpolate({
     inputRange: [0, 1],
@@ -202,7 +143,7 @@ const WelcomeScreen = ({ navigation }) => {
             <InfoBanner
               type={banner.type}
               message={banner.message}
-              onHide={() => setBanner({ type: null, message: "" })}
+              onHide={hideBanner}
             />
 
             <View style={styles.buttonStack}>

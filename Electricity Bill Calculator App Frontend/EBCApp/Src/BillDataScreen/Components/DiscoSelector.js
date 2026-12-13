@@ -7,62 +7,62 @@ const DISCOS = [
   {
     value: "IESCO",
     label: "IESCO (Islamabad)",
-    image: require("../Islamabad.png"),
+    image: require("../assets/Islamabad.png"),
   },
   {
     value: "LESCO",
     label: "LESCO (Lahore)",
-    image: require("../Lahore.png"),
+    image: require("../assets/Lahore.png"),
   },
   {
     value: "PESCO",
     label: "PESCO (Peshawar)",
-    image: require("../Peshawar.png"),
+    image: require("../assets/Peshawar.png"),
   },
   {
     value: "GEPCO",
     label: "GEPCO (Gujranwala)",
-    image: require("../Gujranwala.png"),
+    image: require("../assets/Gujranwala.png"),
   },
   {
     value: "FESCO",
     label: "FESCO (Faisalabad)",
-    image: require("../Faisalabad.png"),
+    image: require("../assets/Faisalabad.png"),
   },
   {
     value: "MEPCO",
     label: "MEPCO (Multan)",
-    image: require("../Multan.png"),
+    image: require("../assets/Multan.png"),
   },
   {
     value: "HESCO",
     label: "HESCO (Hyderabad)",
-    image: require("../Hyderabad.png"),
+    image: require("../assets/Hyderabad.png"),
   },
   {
     value: "SEPCO",
     label: "SEPCO (Sukkur)",
-    image: require("../Sukkur.png"),
+    image: require("../assets/Sukkur.png"),
   },
   {
     value: "QESCO",
     label: "QESCO (Quetta)",
-    image: require("../Quetta.png"),
+    image: require("../assets/Quetta.png"),
   },
   {
     value: "K-Electric",
     label: "K-Electric (Karachi)",
-    image: require("../Karachi.png"),
+    image: require("../assets/Karachi.png"),
   },
   {
     value: "TESCO",
     label: "TESCO (Tribal Areas)",
-    image: require("../TribalAreas-25kb.png"),
+    image: require("../assets/TribalAreas-25kb.png"),
   },
   {
     value: "HAZECO",
     label: "HAZECO (Hazara)",
-    image: require("../Abbottabad.png"),
+    image: require("../assets/Abbottabad.png"),
   },
 ];
 

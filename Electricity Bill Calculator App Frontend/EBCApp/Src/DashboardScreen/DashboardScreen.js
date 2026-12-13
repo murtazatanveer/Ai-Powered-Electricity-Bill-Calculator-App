@@ -1,4 +1,3 @@
-import { useCallback, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -7,49 +6,47 @@ import {
   ScrollView,
   RefreshControl,
   StatusBar,
-  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useFocusEffect } from "@react-navigation/native";
 
 import { useTheme, useThemedStyles } from "../Theme";
 import AppTopBar from "../Common/Components/AppTopBar";
 import EmptyState from "../Common/Components/EmptyState";
 import DashboardSkeleton from "../Common/Components/DashboardSkeleton";
+import useHeroDimensions from "../Common/Hooks/useHeroDimensions";
 
 import ConsumerInfoCard from "./Components/ConsumerInfoCard";
 import QuickStatGrid from "./Components/QuickStatGrid";
 import UnitsBarChart from "./Components/UnitsBarChart";
 import ElasticRibbonOverlay from "./Components/ElasticRibbonOverlay";
+import useDashboardScreen from "./Hooks/useDashboardScreen";
 
 import { formatCurrency } from "../ReadingsScreen/Utils/formatMonthYear";
-import apiClient, { getDisplayMessage } from "../Config/apiClient";
-import { API_ENDPOINTS } from "../Config/ApiEndpoint";
 
-const TOP_IMAGE_LIGHT = require("./Top-Image.png");
-const TOP_IMAGE_DARK = require("./Top-Image-dark.png");
+const TOP_IMAGE_LIGHT = require("./assets/Top-Image.png");
+const TOP_IMAGE_DARK = require("./assets/Top-Image-dark.png");
 
 const FEATURE_CARDS = [
   {
     id: "calculate",
     label: "Calculate Your Bill",
     route: "BillCalculationScreen",
-    lightImage: require("./Image 1.png"),
-    darkImage: require("./Image 1-dark.png"),
+    lightImage: require("./assets/Image 1.png"),
+    darkImage: require("./assets/Image 1-dark.png"),
   },
   {
     id: "manage",
     label: "Manage Your Bills",
     route: "ReadingsScreen",
-    lightImage: require("./Image 2.png"),
-    darkImage: require("./Image 2-dark.png"),
+    lightImage: require("./assets/Image 2.png"),
+    darkImage: require("./assets/Image 2-dark.png"),
   },
   {
     id: "predict",
     label: "Predict Your Bills",
-    route: "SmartRecommendationScreen",
-    lightImage: require("./Image 3.png"),
-    darkImage: require("./Image 3-dark.png"),
+    route: "BillPredictionScreen",
+    lightImage: require("./assets/Image 3.png"),
+    darkImage: require("./assets/Image 3-dark.png"),
   },
 ];
 
@@ -158,117 +155,23 @@ const createStyles = (theme) => {
 const DashboardScreen = ({ navigation, route }) => {
   const { theme, colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
-  const { width: windowWidth } = useWindowDimensions();
-  const heroHeight = Math.round(windowWidth * (9 / 16));
+  const { windowWidth, heroHeight } = useHeroDimensions();
 
-  // ---------- Data source (unchanged data flow) ----------
-  const passedBillData = route?.params?.billData ?? null;
-
-  const [billData, setBillData] = useState(passedBillData);
-  const [isLoading, setIsLoading] = useState(!passedBillData);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [loadError, setLoadError] = useState("");
-  const skipInitialFetchRef = useRef(Boolean(passedBillData));
-  const hasLoadedRef = useRef(Boolean(passedBillData));
-
-  const [selectedMonthIndex, setSelectedMonthIndex] = useState(0);
-  const [isRibbonDragging, setIsRibbonDragging] = useState(false);
-
-  const fetchBillData = useCallback(async ({ showLoader = false } = {}) => {
-    if (showLoader) {
-      setIsLoading(true);
-    }
-    setLoadError("");
-
-    try {
-      const result = await apiClient.get(API_ENDPOINTS.BILL.GET_BILL_DATA);
-
-      if (result.status === 401 || result.status === 422) {
-        return { aborted: true };
-      }
-
-      if (result.success && result.status === 200 && result.data) {
-        return { data: result.data };
-      }
-
-      return {
-        error: getDisplayMessage(
-          result,
-          "Could not load your bill data. Please try again.",
-        ),
-      };
-    } catch {
-      return {
-        error: "Could not load your bill data. Please try again.",
-      };
-    }
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      if (skipInitialFetchRef.current) {
-        skipInitialFetchRef.current = false;
-        return undefined;
-      }
-
-      let isActive = true;
-
-      const load = async () => {
-        const showLoader = !hasLoadedRef.current;
-        const outcome = await fetchBillData({ showLoader });
-        if (!isActive) return;
-
-        if (!outcome.aborted) {
-          if (outcome.data) {
-            setBillData(outcome.data);
-            hasLoadedRef.current = true;
-          } else if (outcome.error && !hasLoadedRef.current) {
-            setLoadError(outcome.error);
-          }
-        }
-        setIsLoading(false);
-      };
-
-      load();
-
-      return () => {
-        isActive = false;
-      };
-    }, [fetchBillData]),
-  );
-
-  const billingHistory = billData?.billingHistory || [];
-  const safeSelectedIndex =
-    billingHistory.length > 0
-      ? Math.min(selectedMonthIndex, billingHistory.length - 1)
-      : 0;
-  const selectedEntry = billingHistory[safeSelectedIndex] || null;
-  const hasRenderableData = Boolean(billData && billingHistory.length > 0);
-
-  const handleRefresh = async () => {
-    setIsRefreshing(true);
-    const outcome = await fetchBillData({ showLoader: false });
-    if (!outcome.aborted && outcome.data) {
-      setBillData(outcome.data);
-      hasLoadedRef.current = true;
-    }
-    setIsRefreshing(false);
-  };
-
-  const handleRetry = async () => {
-    setBillData(null);
-    hasLoadedRef.current = false;
-    const outcome = await fetchBillData({ showLoader: true });
-    if (!outcome.aborted) {
-      if (outcome.data) {
-        setBillData(outcome.data);
-        hasLoadedRef.current = true;
-      } else if (outcome.error) {
-        setLoadError(outcome.error);
-      }
-    }
-    setIsLoading(false);
-  };
+  const {
+    billData,
+    isLoading,
+    isRefreshing,
+    loadError,
+    setSelectedMonthIndex,
+    isRibbonDragging,
+    setIsRibbonDragging,
+    billingHistory,
+    safeSelectedIndex,
+    selectedEntry,
+    hasRenderableData,
+    handleRefresh,
+    handleRetry,
+  } = useDashboardScreen({ route });
 
   if (!hasRenderableData && isLoading) {
     return (

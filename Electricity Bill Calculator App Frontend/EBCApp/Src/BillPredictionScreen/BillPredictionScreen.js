@@ -1,14 +1,11 @@
-import { useCallback, useState } from "react";
 import {
   View,
   Text,
   Image,
   ScrollView,
   StatusBar,
-  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useFocusEffect } from "@react-navigation/native";
 
 import { useTheme, useThemedStyles } from "../Theme";
 import AppTopBar from "../Common/Components/AppTopBar";
@@ -16,17 +13,16 @@ import SectionCard from "../Common/Components/SectionCard";
 import SlabBreakdownCard from "../Common/Components/SlabBreakdownCard";
 import BillBreakdownCard from "../Common/Components/BillBreakdownCard";
 import ErrorPopup from "../Common/Components/ErrorPopup";
+import useHeroDimensions from "../Common/Hooks/useHeroDimensions";
 
 import PredictionHeroCard from "./Components/PredictionHeroCard";
 import BillPredictionSkeleton from "./Components/BillPredictionSkeleton";
+import useBillPredictionScreen from "./Hooks/useBillPredictionScreen";
 
-import apiClient, { getDisplayMessage } from "../Config/apiClient";
-import { API_ENDPOINTS } from "../Config/ApiEndpoint";
-
-const TOP_IMAGE_LIGHT = require("./Top-Image.png");
-const TOP_IMAGE_DARK = require("./Top-Image-dark.png");
-const NOT_FOUND_LIGHT = require("../SmartRecommendationScreen/NotFound.png");
-const NOT_FOUND_DARK = require("../SmartRecommendationScreen/NotFound-dark.png");
+const TOP_IMAGE_LIGHT = require("./assets/Top-Image.png");
+const TOP_IMAGE_DARK = require("./assets/Top-Image-dark.png");
+const NOT_FOUND_LIGHT = require("../SmartRecommendationScreen/assets/NotFound.png");
+const NOT_FOUND_DARK = require("../SmartRecommendationScreen/assets/NotFound-dark.png");
 
 const createStyles = (theme) => {
   const { colors, spacing, typography, fonts } = theme;
@@ -107,83 +103,17 @@ const createStyles = (theme) => {
 const BillPredictionScreen = ({ navigation, route }) => {
   const { theme, colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
-  const { width: windowWidth } = useWindowDimensions();
-  const heroHeight = Math.round(windowWidth * (9 / 16));
+  const { windowWidth, heroHeight } = useHeroDimensions();
 
-  const refreshAt = route?.params?.refreshAt || 0;
-
-  const [prediction, setPrediction] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRedirecting, setIsRedirecting] = useState(false);
-  const [loadError, setLoadError] = useState("");
-  const [animationKey, setAnimationKey] = useState(0);
-  const [errorPopup, setErrorPopup] = useState({
-    visible: false,
-    title: "",
-    message: "",
-  });
-
-  useFocusEffect(
-    useCallback(() => {
-      let isActive = true;
-      setIsLoading(true);
-      setIsRedirecting(false);
-      setLoadError("");
-
-      (async () => {
-        try {
-          const result = await apiClient.get(API_ENDPOINTS.MODEL_INPUT.PREDICT);
-          if (!isActive) return;
-
-          if (result.status === 401) {
-            return;
-          }
-
-          if (result.status === 409) {
-            const rawMsg = String(result.message || "").toLowerCase();
-            if (rawMsg.includes("model input")) {
-              setIsRedirecting(true);
-              setPrediction(null);
-              navigation?.navigate?.("ModelInputsScreen", {
-                mode: "create",
-                returnTo: "BillPredictionScreen",
-                triggerAt: Date.now(),
-              });
-              return;
-            }
-          }
-
-          if (result.success && result.status === 200 && result.data) {
-            setPrediction(result.data);
-            setAnimationKey((k) => k + 1);
-          } else {
-            const msg = getDisplayMessage(
-              result,
-              "Unable to generate your bill prediction right now.",
-            );
-            setPrediction(null);
-            setLoadError(msg);
-          }
-        } catch {
-          if (!isActive) return;
-          const msg = "Unable to generate your bill prediction right now.";
-          setPrediction(null);
-          setLoadError(msg);
-          setErrorPopup({
-            visible: true,
-            title: "Network Error",
-            message: msg,
-          });
-        } finally {
-          if (isActive) setIsLoading(false);
-        }
-      })();
-
-      return () => {
-        isActive = false;
-      };
-    }, [navigation, refreshAt]),
-  );
+  const {
+    prediction,
+    isLoading,
+    isRedirecting,
+    loadError,
+    animationKey,
+    errorPopup,
+    closeErrorPopup,
+  } = useBillPredictionScreen({ navigation, route });
 
   if (isLoading || isRedirecting) {
     return (
@@ -230,9 +160,7 @@ const BillPredictionScreen = ({ navigation, route }) => {
           visible={errorPopup.visible}
           title={errorPopup.title}
           message={errorPopup.message}
-          onClose={() =>
-            setErrorPopup({ visible: false, title: "", message: "" })
-          }
+          onClose={closeErrorPopup}
         />
       </SafeAreaView>
     );

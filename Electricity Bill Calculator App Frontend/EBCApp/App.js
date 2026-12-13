@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { View } from "react-native";
 import {
   NavigationContainer,
@@ -7,6 +7,8 @@ import {
   createNavigationContainerRef,
 } from "@react-navigation/native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { onAuthStateChanged } from "firebase/auth";
 import { useFonts } from "expo-font";
 import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
 import { Inter_700Bold } from "@expo-google-fonts/inter/700Bold";
@@ -17,7 +19,10 @@ import {
   registerUnauthorizedHandler,
   registerBillingCycleHandler,
 } from "./Src/Config/apiClient";
+import { auth } from "./Src/Config/FirebaseConfig";
 import { signOutUser } from "./Src/Config/authService";
+import { queryClient } from "./Src/Common/Utils/queryClient";
+import { clearAllUserBillDataCaches } from "./Src/Common/Utils/cacheStorage";
 
 const navigationRef = createNavigationContainerRef();
 
@@ -28,6 +33,20 @@ function AppShell() {
     Inter_700Bold,
     Magesta: require("./assets/Magesta.ttf"),
   });
+
+  const prevUidRef = useRef(auth.currentUser?.uid || null);
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      const nextUid = user?.uid || null;
+      const prevUid = prevUidRef.current;
+      if (prevUid && prevUid !== nextUid) {
+        clearAllUserBillDataCaches(prevUid);
+      }
+      prevUidRef.current = nextUid;
+    });
+    return unsubscribe;
+  }, []);
 
   useEffect(() => {
     registerUnauthorizedHandler(async () => {
@@ -124,10 +143,12 @@ function AppShell() {
 
 export default function App() {
   return (
-    <SafeAreaProvider>
-      <ThemeProvider>
-        <AppShell />
-      </ThemeProvider>
-    </SafeAreaProvider>
+    <QueryClientProvider client={queryClient}>
+      <SafeAreaProvider>
+        <ThemeProvider>
+          <AppShell />
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </QueryClientProvider>
   );
 }

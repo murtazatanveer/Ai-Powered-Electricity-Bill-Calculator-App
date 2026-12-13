@@ -1,16 +1,26 @@
 import { useEffect, useState } from "react";
-import { View, Text, Pressable, Image, Platform } from "react-native";
+import { View, Text, Pressable, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BlurView } from "expo-blur";
+import { Image } from "expo-image";
+import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from "@expo/vector-icons";
 import { onAuthStateChanged } from "firebase/auth";
 
 import { useTheme, useThemedStyles } from "../../Theme";
 import BottomSheetModal from "../../Common/Components/BottomSheetModal";
-import CornerSquare from "../../Common/Components/CornerSquare";
+import InfoPopup from "../../Common/Components/InfoPopup";
 import PrimaryButton from "../../Common/Components/PrimaryButton";
+import ProfilePhotoActionsPopup from "./ProfilePhotoActionsPopup";
 import { auth } from "../../Config/FirebaseConfig";
 import { signOutUser } from "../../Config/authService";
+import {
+  clearProfilePhoto,
+  isProfilePhotoHidden,
+  loadProfilePhoto,
+  savePickedProfilePhoto,
+  saveRemoteProfilePhoto,
+} from "../../Config/profilePhotoStorage";
 
 const TAB_META = {
   DashboardScreen: {
@@ -33,6 +43,15 @@ const TAB_META = {
     activeIcon: "analytics",
     inactiveIcon: "analytics-outline",
   },
+};
+
+const getInitials = (email) => {
+  const localPart = (email || "").trim().split("@")[0];
+  const letters = localPart.replace(/[^a-zA-Z]/g, "");
+  if (!letters) return "U";
+  const first = letters.charAt(0).toUpperCase();
+  const second = letters.charAt(1) ? letters.charAt(1).toLowerCase() : "";
+  return `${first}${second}`;
 };
 
 const APPEARANCE_OPTIONS = [
@@ -148,7 +167,8 @@ const createStyles = (theme) => {
     },
     avatarInitial: {
       ...typography.captionXs,
-      fontSize: 11,
+      fontSize: 9,
+      lineHeight: 11,
       color: colors.onPrimary,
     },
     avatarInitialActive: {
@@ -161,17 +181,19 @@ const createStyles = (theme) => {
       gap: spacing.lg,
     },
     profileCard: {
-      position: "relative",
       flexDirection: "row",
       alignItems: "center",
       gap: spacing.md,
       padding: spacing.lg,
       paddingTop: spacing.lg + 4,
-      borderRadius: radius.sm,
+      borderRadius: 16,
       backgroundColor: colors.surfaceSoft,
       borderWidth: 1,
       borderColor: colors.border,
       overflow: "hidden",
+    },
+    avatarPressed: {
+      opacity: 0.8,
     },
     sheetAvatar: {
       width: 44,
@@ -205,56 +227,20 @@ const createStyles = (theme) => {
     // ---------- Appearance switcher ----------
     appearanceCard: {
       padding: spacing.lg,
-      borderRadius: radius.sm,
+      borderRadius: 16,
       backgroundColor: colors.surfaceSoft,
-      borderWidth: 1,
-      borderColor: colors.border,
       gap: spacing.md,
-    },
-    appearanceHeader: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      gap: spacing.sm,
-    },
-    appearanceTitleRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: spacing.sm,
-    },
-    appearanceIconBox: {
-      width: 28,
-      height: 28,
-      borderRadius: radius.sm,
-      backgroundColor: colors.surfaceDark,
-      alignItems: "center",
-      justifyContent: "center",
-      borderWidth: 1,
-      borderColor: colors.borderOnDark,
     },
     appearanceTitle: {
       ...typography.cardTitle,
       color: colors.text,
     },
-    appearanceBadge: {
-      paddingVertical: 3,
-      paddingHorizontal: spacing.sm,
-      borderRadius: radius.sm,
-      backgroundColor: colors.surface,
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    appearanceBadgeText: {
-      ...typography.utilityXs,
-      color: colors.textMuted,
+    actionButtonRounded: {
+      borderRadius: 16,
     },
     segmentTrack: {
       flexDirection: "row",
-      borderRadius: radius.sm,
-      borderWidth: 1,
-      borderColor: colors.border,
-      backgroundColor: colors.surface,
-      overflow: "hidden",
+      gap: spacing.sm,
     },
     segmentItem: {
       flex: 1,
@@ -264,14 +250,14 @@ const createStyles = (theme) => {
       justifyContent: "center",
       gap: 6,
       paddingHorizontal: spacing.sm,
-      borderRightWidth: 1,
-      borderRightColor: colors.border,
-    },
-    segmentItemLast: {
-      borderRightWidth: 0,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
     },
     segmentItemActive: {
       backgroundColor: colors.primary,
+      borderColor: colors.primary,
     },
     segmentItemPressed: {
       backgroundColor: colors.primarySoft,
@@ -283,32 +269,25 @@ const createStyles = (theme) => {
     segmentLabelActive: {
       color: colors.onPrimary,
     },
-
-    // ---------- Footer fine-print ----------
-    footerRule: {
-      borderTopWidth: 1,
-      borderTopColor: colors.border,
-      paddingTop: spacing.sm,
-      alignItems: "center",
-    },
-    footerText: {
-      ...typography.utilityXs,
-      color: colors.textMuted,
-    },
   };
 };
 
 const FloatingTabBar = ({ state, descriptors, navigation }) => {
   const insets = useSafeAreaInsets();
-  const { colors, isDark, mode, preference, setPreference } = useTheme();
+  const { colors, isDark, preference, setPreference } = useTheme();
   const styles = useThemedStyles(createStyles);
 
   const activeIconColor = isDark ? colors.primary : colors.primaryPressed;
   const inactiveIconColor = isDark ? "rgba(255, 255, 255, 0.78)" : "#2B2B2B";
 
   const [accountOpen, setAccountOpen] = useState(false);
+  const [photoMenuOpen, setPhotoMenuOpen] = useState(false);
+  const [feedback, setFeedback] = useState(null);
   const [user, setUser] = useState(() => auth.currentUser);
   const [photoError, setPhotoError] = useState(false);
+  const [localPhotoUri, setLocalPhotoUri] = useState(null);
+  const [photoSuppressed, setPhotoSuppressed] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -318,14 +297,133 @@ const FloatingTabBar = ({ state, descriptors, navigation }) => {
     return unsubscribe;
   }, []);
 
-  const displayEmail = user?.email || "Not signed in";
-  const initial = (user?.email?.trim().charAt(0) || "U").toUpperCase();
-  const photoUrl = !photoError && user?.photoURL ? user.photoURL : null;
+  const userUid = user?.uid || null;
+  const remotePhotoUrl = user?.photoURL || null;
 
-  const activeModeBadge =
-    preference === "system"
-      ? `SYSTEM · ${mode.toUpperCase()}`
-      : mode.toUpperCase();
+  useEffect(() => {
+    let mounted = true;
+    setLocalPhotoUri(null);
+    setPhotoSuppressed(false);
+
+    if (!userUid) {
+      return () => {
+        mounted = false;
+      };
+    }
+
+    (async () => {
+      const hidden = await isProfilePhotoHidden(userUid);
+      if (!mounted) return;
+      if (hidden) {
+        setPhotoSuppressed(true);
+        return;
+      }
+
+      const stored = await loadProfilePhoto(userUid);
+      if (!mounted) return;
+      if (stored) {
+        setLocalPhotoUri(stored);
+        return;
+      }
+      if (remotePhotoUrl) {
+        const seeded = await saveRemoteProfilePhoto(userUid, remotePhotoUrl);
+        if (mounted && seeded) setLocalPhotoUri(seeded);
+      }
+    })();
+
+    return () => {
+      mounted = false;
+    };
+  }, [userUid, remotePhotoUrl]);
+
+  const displayEmail = user?.email || "Not signed in";
+  const initials = getInitials(user?.email);
+  const photoUri =
+    localPhotoUri || (!photoSuppressed && !photoError ? remotePhotoUrl : null);
+
+  const handlePickProfilePhoto = async () => {
+    if (photoBusy || !userUid) return;
+
+    try {
+      if (Platform.OS !== "web") {
+        const { status } =
+          await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (status !== "granted") {
+          setFeedback({
+            title: "Photo Access Needed",
+            message:
+              "Allow photo access in your device settings to change your profile photo.",
+          });
+          return;
+        }
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.6,
+        exif: false,
+      });
+
+      if (result.canceled || !result.assets?.length) return;
+
+      setPhotoBusy(true);
+      const saved = await savePickedProfilePhoto(userUid, result.assets[0].uri);
+      if (!saved) {
+        setFeedback({
+          title: "Photo Not Saved",
+          message: "We couldn't save that photo. Please try a different image.",
+        });
+        return;
+      }
+
+      setLocalPhotoUri(saved);
+      setPhotoError(false);
+      setPhotoSuppressed(false);
+      setFeedback({
+        title: "Profile Photo Updated",
+        message: "Your new profile photo has been saved.",
+      });
+    } catch (err) {
+      if (__DEV__) {
+        console.warn("[Account] profile photo pick failed:", err?.message);
+      }
+      setFeedback({
+        title: "Photo Update Failed",
+        message:
+          "Something went wrong while updating your photo. Please try again.",
+      });
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const handleAvatarPress = () => {
+    setAccountOpen(false);
+    setPhotoMenuOpen(true);
+  };
+
+  const handleRemoveProfilePhoto = async () => {
+    if (!userUid) return;
+
+    const removed = await clearProfilePhoto(userUid);
+    if (!removed) {
+      setFeedback({
+        title: "Photo Not Removed",
+        message: "We couldn't remove your profile photo. Please try again.",
+      });
+      return;
+    }
+
+    setLocalPhotoUri(null);
+    setPhotoError(false);
+    setPhotoSuppressed(true);
+    setFeedback({
+      title: "Profile Photo Removed",
+      message: "Your emails naming initials will be shown until you add a new profile photo.",
+    });
+  };
 
   const handleOpenHomeAppliances = () => {
     setAccountOpen(false);
@@ -447,11 +545,12 @@ const FloatingTabBar = ({ state, descriptors, navigation }) => {
                     accountOpen && styles.avatarCircleActive,
                   ]}
                 >
-                  {photoUrl ? (
+                  {photoUri ? (
                     <Image
-                      source={{ uri: photoUrl }}
+                      source={{ uri: photoUri }}
                       style={styles.avatarImage}
-                      resizeMode="cover"
+                      contentFit="cover"
+                      transition={150}
                       onError={() => setPhotoError(true)}
                     />
                   ) : (
@@ -461,7 +560,7 @@ const FloatingTabBar = ({ state, descriptors, navigation }) => {
                         accountOpen && styles.avatarInitialActive,
                       ]}
                     >
-                      {initial}
+                      {initials}
                     </Text>
                   )}
                 </View>
@@ -486,23 +585,33 @@ const FloatingTabBar = ({ state, descriptors, navigation }) => {
         visible={accountOpen}
         onClose={() => setAccountOpen(false)}
         title="Account"
-        subtitle="Manage session and display appearance"
+        subtitle="Account settings and theme"
+        headerAlign="center"
+        closeIcon="close"
       >
         <View style={styles.sheetBody}>
           <View style={styles.profileCard}>
-            <CornerSquare size={10} position="top-left" />
-            <View style={styles.sheetAvatar}>
-              {photoUrl ? (
+            <Pressable
+              onPress={handleAvatarPress}
+              accessibilityRole="button"
+              accessibilityLabel="Profile photo options"
+              style={({ pressed }) => [
+                styles.sheetAvatar,
+                pressed && styles.avatarPressed,
+              ]}
+            >
+              {photoUri ? (
                 <Image
-                  source={{ uri: photoUrl }}
+                  source={{ uri: photoUri }}
                   style={styles.avatarImage}
-                  resizeMode="cover"
+                  contentFit="cover"
+                  transition={150}
                   onError={() => setPhotoError(true)}
                 />
               ) : (
-                <Text style={styles.sheetAvatarText}>{initial}</Text>
+                <Text style={styles.sheetAvatarText}>{initials}</Text>
               )}
-            </View>
+            </Pressable>
             <View style={styles.profileInfo}>
               <Text style={styles.profileCaption}>SIGNED IN AS</Text>
               <Text style={styles.profileEmail} numberOfLines={1}>
@@ -511,28 +620,28 @@ const FloatingTabBar = ({ state, descriptors, navigation }) => {
             </View>
           </View>
 
+          <PrimaryButton
+            title="Update Home Appliances"
+            onPress={handleOpenHomeAppliances}
+            iconName="home-outline"
+            variant="outline"
+            style={styles.actionButtonRounded}
+          />
+
+          <PrimaryButton
+            title="Tariff Rates"
+            onPress={handleOpenTariffRates}
+            iconName="pricetags-outline"
+            variant="outline"
+            style={styles.actionButtonRounded}
+          />
+
           {/* Appearance switcher */}
           <View style={styles.appearanceCard}>
-            <View style={styles.appearanceHeader}>
-              <View style={styles.appearanceTitleRow}>
-                <View style={styles.appearanceIconBox}>
-                  <Ionicons
-                    name="contrast-outline"
-                    size={16}
-                    color={colors.primary}
-                  />
-                </View>
-                <Text style={styles.appearanceTitle}>Appearance</Text>
-              </View>
-              <View style={styles.appearanceBadge}>
-                <Text style={styles.appearanceBadgeText}>
-                  {activeModeBadge}
-                </Text>
-              </View>
-            </View>
+            <Text style={styles.appearanceTitle}>Appearance</Text>
 
             <View style={styles.segmentTrack} accessibilityRole="radiogroup">
-              {APPEARANCE_OPTIONS.map((opt, idx) => {
+              {APPEARANCE_OPTIONS.map((opt) => {
                 const isActive = preference === opt.key;
                 return (
                   <Pressable
@@ -543,8 +652,6 @@ const FloatingTabBar = ({ state, descriptors, navigation }) => {
                     accessibilityState={{ checked: isActive }}
                     style={({ pressed }) => [
                       styles.segmentItem,
-                      idx === APPEARANCE_OPTIONS.length - 1 &&
-                        styles.segmentItemLast,
                       isActive && styles.segmentItemActive,
                       pressed && !isActive && styles.segmentItemPressed,
                     ]}
@@ -569,31 +676,29 @@ const FloatingTabBar = ({ state, descriptors, navigation }) => {
           </View>
 
           <PrimaryButton
-            title="Update Home Appliances"
-            onPress={handleOpenHomeAppliances}
-            iconName="home-outline"
-          />
-
-          <PrimaryButton
-            title="Tariff Rates"
-            onPress={handleOpenTariffRates}
-            iconName="pricetags-outline"
-          />
-
-          <PrimaryButton
             title="Log Out"
             onPress={handleLogout}
             iconName="log-out-outline"
             variant="danger"
+            style={styles.actionButtonRounded}
           />
-
-          <View style={styles.footerRule}>
-            <Text style={styles.footerText}>
-              EBCAPP · ELECTRICITY ANALYTICS
-            </Text>
-          </View>
         </View>
       </BottomSheetModal>
+
+      <ProfilePhotoActionsPopup
+        visible={photoMenuOpen}
+        onClose={() => setPhotoMenuOpen(false)}
+        onAddNew={handlePickProfilePhoto}
+        onRemove={handleRemoveProfilePhoto}
+      />
+
+      <InfoPopup
+        visible={feedback !== null}
+        title={feedback?.title}
+        message={feedback?.message || ""}
+        buttonTitle="Got it"
+        onClose={() => setFeedback(null)}
+      />
     </>
   );
 };

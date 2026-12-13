@@ -1,4 +1,3 @@
-import { useCallback, useEffect, useRef, useState } from "react";
 import { View, Text, Pressable, ScrollView, Animated, StatusBar } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -10,9 +9,7 @@ import ReadingStatusCard from "./Components/ReadingStatusCard";
 import SlabBreakdownCard from "../Common/Components/SlabBreakdownCard";
 import BillBreakdownCard from "../Common/Components/BillBreakdownCard";
 import SingleReadingSkeleton from "./Components/SingleReadingSkeleton";
-
-import apiClient, { getDisplayMessage } from "../Config/apiClient";
-import { API_ENDPOINTS } from "../Config/ApiEndpoint";
+import useSingleReadingScreen from "./Hooks/useSingleReadingScreen";
 
 const createStyles = (theme) => ({
   safe: {
@@ -77,90 +74,16 @@ const SingleReadingScreen = ({ navigation, route }) => {
   const { theme, colors } = useTheme();
   const styles = useThemedStyles(createStyles);
 
-  const readingDocId = route?.params?.readingDocId ?? null;
-
-  const [reading, setReading] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
-
-  const headerOpacity = useRef(new Animated.Value(0)).current;
-  const sectionsOpacity = useRef(new Animated.Value(0)).current;
-
-  const fetchReading = useCallback(
-    async (activeRef = { current: true }) => {
-      if (!readingDocId) {
-        setIsLoading(false);
-        setLoadError("No reading reference was provided.");
-        return;
-      }
-
-      setIsLoading(true);
-      setLoadError("");
-
-      try {
-        const result = await apiClient.get(
-          API_ENDPOINTS.READINGS.GET_BY_ID(readingDocId),
-        );
-
-        if (!activeRef.current) return;
-
-        if (result.status === 401 || result.status === 422) {
-          return;
-        }
-
-        if (result.success && result.status === 200 && result.data) {
-          setReading(result.data);
-        } else {
-          setLoadError(
-            getDisplayMessage(
-              result,
-              "Could not load this reading. Please try again.",
-            ),
-          );
-        }
-      } catch {
-        if (!activeRef.current) return;
-        setLoadError("Could not load this reading. Please try again.");
-      } finally {
-        if (activeRef.current) setIsLoading(false);
-      }
-    },
-    [readingDocId],
-  );
-
-  useEffect(() => {
-    const activeRef = { current: true };
-    fetchReading(activeRef);
-    return () => {
-      activeRef.current = false;
-    };
-  }, [fetchReading]);
-
-  const handleRetry = useCallback(() => {
-    fetchReading({ current: true });
-  }, [fetchReading]);
-
-  useEffect(() => {
-    if (!reading) return;
-
-    Animated.parallel([
-      Animated.timing(headerOpacity, {
-        toValue: 1,
-        duration: 240,
-        useNativeDriver: true,
-      }),
-      Animated.timing(sectionsOpacity, {
-        toValue: 1,
-        duration: 280,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [reading, headerOpacity, sectionsOpacity]);
-
-  const handleBack = () => {
-    if (navigation?.goBack) navigation.goBack();
-    else navigation?.navigate?.("MainTabs", { screen: "ReadingsScreen" });
-  };
+  const {
+    readingDocId,
+    reading,
+    isLoading,
+    loadError,
+    headerOpacity,
+    sectionsOpacity,
+    handleRetry,
+    handleBack,
+  } = useSingleReadingScreen({ navigation, route });
 
   if (isLoading) {
     return (

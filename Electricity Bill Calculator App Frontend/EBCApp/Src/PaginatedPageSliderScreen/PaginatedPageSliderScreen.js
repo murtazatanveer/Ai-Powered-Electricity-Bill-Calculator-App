@@ -1,20 +1,10 @@
-import { useCallback, useRef, useState } from "react";
-import {
-  View,
-  Text,
-  FlatList,
-  StatusBar,
-  useWindowDimensions,
-} from "react-native";
+import { View, Text, FlatList, StatusBar } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useTheme, useThemedStyles } from "../Theme";
 import PrimaryButton from "../Common/Components/PrimaryButton";
 import SegmentedProgressBar from "./Components/SegmentedProgressBar";
-import OnboardingSlide from "./Components/OnboardingSlide";
-import ONBOARDING_SLIDES from "./Utils/slidesData";
-
-const TOTAL_SLIDES = ONBOARDING_SLIDES.length;
+import usePaginatedPageSliderScreen from "./Hooks/usePaginatedPageSliderScreen";
 
 const createStyles = (theme) => {
   const { colors, spacing, typography } = theme;
@@ -71,52 +61,18 @@ const createStyles = (theme) => {
 const PaginatedPageSliderScreen = ({ navigation }) => {
   const { theme, colors } = useTheme();
   const styles = useThemedStyles(createStyles);
-  const { width } = useWindowDimensions();
-  const listRef = useRef(null);
-  const [activeIndex, setActiveIndex] = useState(0);
-
-  const isLastSlide = activeIndex === TOTAL_SLIDES - 1;
-  const currentSlide = ONBOARDING_SLIDES[activeIndex] || ONBOARDING_SLIDES[0];
-
-  const goToIndex = useCallback(
-    (nextIndex) => {
-      const clamped = Math.max(0, Math.min(nextIndex, TOTAL_SLIDES - 1));
-      setActiveIndex(clamped);
-      listRef.current?.scrollToOffset({
-        offset: clamped * width,
-        animated: true,
-      });
-    },
-    [width],
-  );
-
-  const handleNext = useCallback(() => {
-    if (activeIndex < TOTAL_SLIDES - 1) {
-      goToIndex(activeIndex + 1);
-    }
-  }, [activeIndex, goToIndex]);
-
-  const handleContinue = useCallback(() => {
-    if (navigation?.replace) {
-      navigation.replace("BillDataScreen");
-    } else {
-      navigation?.navigate?.("BillDataScreen");
-    }
-  }, [navigation]);
-
-  const getItemLayout = useCallback(
-    (_, index) => ({
-      length: width,
-      offset: width * index,
-      index,
-    }),
-    [width],
-  );
-
-  const renderItem = useCallback(
-    ({ item }) => <OnboardingSlide slide={item} width={width} />,
-    [width],
-  );
+  const {
+    listRef,
+    activeIndex,
+    isLastSlide,
+    currentSlide,
+    handleNext,
+    handleContinue,
+    getItemLayout,
+    renderItem,
+    slides: ONBOARDING_SLIDES,
+    totalSlides: TOTAL_SLIDES,
+  } = usePaginatedPageSliderScreen({ navigation });
 
   return (
     <SafeAreaView style={styles.safe}>

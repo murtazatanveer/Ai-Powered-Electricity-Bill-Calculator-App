@@ -1,7 +1,10 @@
 import { View, Text } from "react-native";
 import { useThemedStyles } from "../../Theme";
 import { formatCurrency } from "../../ReadingsScreen/Utils/formatMonthYear";
-import { formatNextReadingDate } from "../Utils/formatNextReadingDate";
+import {
+  formatNextReadingDate,
+  formatOrdinalDate,
+} from "../Utils/formatNextReadingDate";
 
 const createStyles = (theme) => {
   const { colors, isDark, spacing, typography, fonts } = theme;
@@ -88,6 +91,7 @@ const QuickStatGrid = ({ data }) => {
   const runningUnits = data.monthlyRunningUnits ?? 0;
   const nextReadingLabel = formatNextReadingDate(data.readingDate);
   const historyCount = data.billingHistory?.length ?? 0;
+  const lastUpdatedLabel = formatOrdinalDate(data.updatedAt) || "-";
 
   return (
     <View style={styles.ledger}>
@@ -115,6 +119,12 @@ const QuickStatGrid = ({ data }) => {
         <LedgerRow
           label="Billing history"
           value={`${historyCount} ${historyCount === 1 ? "month" : "months"}`}
+          styles={styles}
+        />
+        <LedgerRow
+          label="Last Updated"
+          value={lastUpdatedLabel}
+          alt
           isLast
           styles={styles}
         />

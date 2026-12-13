@@ -1,4 +1,3 @@
-import { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -7,27 +6,24 @@ import {
   ActivityIndicator,
   ScrollView,
   StatusBar,
-  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useFocusEffect } from "@react-navigation/native";
 
 import { useTheme, useThemedStyles } from "../Theme";
 import AppTopBar from "../Common/Components/AppTopBar";
 import InfoBanner from "../Auth/Components/InfoBanner";
 import PrimaryButton from "../Common/Components/PrimaryButton";
 import ErrorPopup from "../Common/Components/ErrorPopup";
+import useHeroDimensions from "../Common/Hooks/useHeroDimensions";
 
 import { APPLIANCE_FIELDS } from "./Data/applianceFields";
 import ApplianceDropdownField from "./Components/ApplianceDropdownField";
+import useModelInputsScreen from "./Hooks/useModelInputsScreen";
 
-import apiClient, { getDisplayMessage } from "../Config/apiClient";
-import { API_ENDPOINTS } from "../Config/ApiEndpoint";
-
-const TOP_IMAGE_LIGHT = require("./Top-Image.png");
-const TOP_IMAGE_DARK = require("./Top-Image-dark.png");
-const NOT_FOUND_LIGHT = require("../SmartRecommendationScreen/NotFound.png");
-const NOT_FOUND_DARK = require("../SmartRecommendationScreen/NotFound-dark.png");
+const TOP_IMAGE_LIGHT = require("./assets/Top-Image.png");
+const TOP_IMAGE_DARK = require("./assets/Top-Image-dark.png");
+const NOT_FOUND_LIGHT = require("../SmartRecommendationScreen/assets/NotFound.png");
+const NOT_FOUND_DARK = require("../SmartRecommendationScreen/assets/NotFound-dark.png");
 
 const mapResponseToSelections = (data) => {
   if (!data || typeof data !== "object") return {};
@@ -153,182 +149,23 @@ const createStyles = (theme) => {
 const ModelInputsScreen = ({ navigation, route }) => {
   const { theme, colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
-  const { width: windowWidth } = useWindowDimensions();
-  const heroHeight = Math.round(windowWidth * (9 / 16));
+  const { windowWidth, heroHeight } = useHeroDimensions();
 
-  const requestedMode = route?.params?.mode || "create";
-  const returnTo = route?.params?.returnTo || null;
-  const triggerAt = route?.params?.triggerAt || 0;
-
-  const [activeMode, setActiveMode] = useState(requestedMode);
-  const [isFetchingExisting, setIsFetchingExisting] = useState(
-    requestedMode === "update",
-  );
-  const [isNotFound, setIsNotFound] = useState(false);
-
-  const [selections, setSelections] = useState({});
-  const [banner, setBanner] = useState({ type: null, message: "" });
-  const [isLoading, setIsLoading] = useState(false);
-  const [errorPopup, setErrorPopup] = useState({
-    visible: false,
-    title: "",
-    message: "",
-  });
-
-  const redirectTimerRef = useRef(null);
-
-  useEffect(() => {
-    return () => {
-      if (redirectTimerRef.current) {
-        clearTimeout(redirectTimerRef.current);
-      }
-    };
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      let isActive = true;
-      setBanner({ type: null, message: "" });
-
-      if (requestedMode !== "update") {
-        setActiveMode("create");
-        setIsNotFound(false);
-        setIsFetchingExisting(false);
-        setSelections({});
-        return () => {
-          isActive = false;
-        };
-      }
-
-      setActiveMode("update");
-      setIsNotFound(false);
-      setIsFetchingExisting(true);
-
-      (async () => {
-        try {
-          const result = await apiClient.get(API_ENDPOINTS.MODEL_INPUT.GET);
-          if (!isActive) return;
-
-          if (result.status === 404) {
-            setIsNotFound(true);
-            setSelections({});
-            return;
-          }
-
-          if (result.success && result.data) {
-            setSelections(mapResponseToSelections(result.data));
-            setIsNotFound(false);
-            return;
-          }
-
-          setErrorPopup({
-            visible: true,
-            title: "Could Not Load Details",
-            message: getDisplayMessage(
-              result,
-              "Unable to load your saved home appliance details right now.",
-            ),
-          });
-        } catch {
-          if (!isActive) return;
-          setErrorPopup({
-            visible: true,
-            title: "Network Error",
-            message: "Unable to load your saved home appliance details.",
-          });
-        } finally {
-          if (isActive) setIsFetchingExisting(false);
-        }
-      })();
-
-      return () => {
-        isActive = false;
-      };
-    }, [requestedMode, triggerAt]),
-  );
-
-  const totalFields = APPLIANCE_FIELDS.length;
-  const completedCount = APPLIANCE_FIELDS.reduce(
-    (count, field) => (selections[field.key] ? count + 1 : count),
-    0,
-  );
-  const allCompleted = completedCount === totalFields;
-
-  const handleSelect = (fieldKey, option) => {
-    setSelections((prev) => ({ ...prev, [fieldKey]: option }));
-    if (banner.type) setBanner({ type: null, message: "" });
-  };
-
-  const handleStartAddFromNotFound = () => {
-    setIsNotFound(false);
-    setActiveMode("create");
-    setSelections({});
-    setBanner({ type: null, message: "" });
-  };
-
-  const handleSubmit = async () => {
-    if (!allCompleted || isLoading) return;
-
-    const payload = {};
-    for (const field of APPLIANCE_FIELDS) {
-      payload[field.key] = selections[field.key].value;
-    }
-
-    const isUpdate = activeMode === "update";
-    setIsLoading(true);
-    setBanner({ type: null, message: "" });
-
-    try {
-      const result = isUpdate
-        ? await apiClient.put(API_ENDPOINTS.MODEL_INPUT.UPDATE, payload)
-        : await apiClient.post(API_ENDPOINTS.MODEL_INPUT.SET, payload);
-
-      setIsLoading(false);
-
-      if (!result.success) {
-        let title = isUpdate
-          ? "Could Not Update Details"
-          : "Could Not Save Details";
-        let fallback = "Something went wrong. Please try again.";
-
-        if (result.status === 401) {
-          title = "Session Expired";
-          fallback = "Your session has expired. Please sign in again.";
-        } else if (result.status === 409) {
-          title = "Already Saved";
-          fallback = "Your home appliance details are already saved.";
-        } else if (result.status === 422) {
-          title = "Invalid Details";
-          fallback = "Please review your selections and try again.";
-        } else if (result.status === 0) {
-          title = "Network Error";
-        }
-
-        setErrorPopup({
-          visible: true,
-          title,
-          message: getDisplayMessage(result, fallback),
-        });
-        return;
-      }
-
-      navigation?.navigate?.("BillPredictionScreen", {
-        refreshAt: Date.now(),
-      });
-    } catch {
-      setIsLoading(false);
-      setErrorPopup({
-        visible: true,
-        title: "Unexpected Error",
-        message: "Something went wrong. Please try again.",
-      });
-    }
-  };
-
-  const submitLabel =
-    activeMode === "update"
-      ? "Update Home Appliances"
-      : "Add Home Appliances";
+  const {
+    isFetchingExisting,
+    isNotFound,
+    selections,
+    banner,
+    setBanner,
+    isLoading,
+    errorPopup,
+    closeErrorPopup,
+    allCompleted,
+    submitLabel,
+    handleSelect,
+    handleStartAddFromNotFound,
+    handleSubmit,
+  } = useModelInputsScreen({ navigation, route });
 
   return (
     <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
@@ -453,7 +290,7 @@ const ModelInputsScreen = ({ navigation, route }) => {
         visible={errorPopup.visible}
         title={errorPopup.title}
         message={errorPopup.message}
-        onClose={() => setErrorPopup({ visible: false, title: "", message: "" })}
+        onClose={closeErrorPopup}
       />
     </SafeAreaView>
   );

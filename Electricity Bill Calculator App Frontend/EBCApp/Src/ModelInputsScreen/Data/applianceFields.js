@@ -4,7 +4,7 @@ export const APPLIANCE_FIELDS = [
     label: "Household Area Type",
     placeholder: "Select area type",
     sheetSubtitle: "Choose the area type where your home is located",
-    image: require("../Area-Type.png"),
+    image: require("../assets/Area-Type.png"),
     options: [
       { id: "area-urban", label: "Urban", value: "Urban" },
       { id: "area-semi-urban", label: "Semi Urban", value: "Semi-Urban" },
@@ -16,7 +16,7 @@ export const APPLIANCE_FIELDS = [
     label: "Household Size",
     placeholder: "Select household size",
     sheetSubtitle: "Choose the approximate size of your home",
-    image: require("../Household-Size.png"),
+    image: require("../assets/Household-Size.png"),
     options: [
       { id: "size-lt-3m", label: "Less than 3 Marla", value: 2 },
       { id: "size-5m", label: "5 Marla", value: 3 },
@@ -33,7 +33,7 @@ export const APPLIANCE_FIELDS = [
     label: "Temperature",
     placeholder: "Select average temperature",
     sheetSubtitle: "Choose the typical temperature in your area",
-    image: require("../Temperature.png"),
+    image: require("../assets/Temperature.png"),
     options: [
       { id: "temp-lt-24", label: "Less than 24° C", value: 24 },
       { id: "temp-25", label: "25° C", value: 25 },
@@ -53,7 +53,7 @@ export const APPLIANCE_FIELDS = [
     label: "Tariff Category",
     placeholder: "Select tariff category",
     sheetSubtitle: "Choose your residential electricity tariff category",
-    image: require("../Tariff-Category.png"),
+    image: require("../assets/Tariff-Category.png"),
     options: [
       { id: "tariff-res", label: "Residential", value: "Residential" },
       {
@@ -68,7 +68,7 @@ export const APPLIANCE_FIELDS = [
     label: "Rooms",
     placeholder: "Select number of rooms",
     sheetSubtitle: "Choose how many rooms are in your home",
-    image: require("../Rooms.png"),
+    image: require("../assets/Rooms.png"),
     options: [
       { id: "rooms-0", label: "No Room", value: 0 },
       { id: "rooms-2", label: "2 Rooms", value: 1 },
@@ -92,7 +92,7 @@ export const APPLIANCE_FIELDS = [
     label: "AC Units",
     placeholder: "Select AC units",
     sheetSubtitle: "Choose how many air conditioners you use",
-    image: require("../AC.png"),
+    image: require("../assets/AC.png"),
     options: [
       { id: "ac-0", label: "No AC", value: 0 },
       { id: "ac-1", label: "1 AC", value: 1 },
@@ -106,7 +106,7 @@ export const APPLIANCE_FIELDS = [
     label: "Fan Count",
     placeholder: "Select fan count",
     sheetSubtitle: "Choose how many fans are in your home",
-    image: require("../Fan.png"),
+    image: require("../assets/Fan.png"),
     options: [
       { id: "fan-lt-3", label: "Less than 3 Fans", value: 3 },
       { id: "fan-3", label: "3 Fans", value: 4 },
@@ -123,7 +123,7 @@ export const APPLIANCE_FIELDS = [
     label: "Light Count",
     placeholder: "Select light count",
     sheetSubtitle: "Choose how many lights are installed in your home",
-    image: require("../light.png"),
+    image: require("../assets/light.png"),
     options: [
       { id: "light-0", label: "No Lights", value: 3 },
       { id: "light-3", label: "3 Lights", value: 4 },
@@ -147,7 +147,7 @@ export const APPLIANCE_FIELDS = [
     label: "TV Count",
     placeholder: "Select TV count",
     sheetSubtitle: "Choose how many TVs are in your home",
-    image: require("../TV.png"),
+    image: require("../assets/TV.png"),
     options: [
       { id: "tv-0", label: "Not a TV", value: 0 },
       { id: "tv-1", label: "Single TV", value: 1 },
@@ -161,7 +161,7 @@ export const APPLIANCE_FIELDS = [
     label: "Washing Machine",
     placeholder: "Do you have a washing machine?",
     sheetSubtitle: "Do you have a washing machine at home?",
-    image: require("../WahingMachine.png"),
+    image: require("../assets/WahingMachine.png"),
     options: [
       { id: "wm-yes", label: "Yes", value: 1 },
       { id: "wm-no", label: "No", value: 0 },
@@ -172,7 +172,7 @@ export const APPLIANCE_FIELDS = [
     label: "Refrigerator",
     placeholder: "Do you have a refrigerator?",
     sheetSubtitle: "Do you have a refrigerator at home?",
-    image: require("../Refrigerator.png"),
+    image: require("../assets/Refrigerator.png"),
     options: [
       { id: "fridge-yes", label: "Yes", value: 1 },
       { id: "fridge-no", label: "No", value: 0 },
@@ -183,7 +183,7 @@ export const APPLIANCE_FIELDS = [
     label: "Other Home Appliances",
     placeholder: "Select other appliances",
     sheetSubtitle: "Choose how many other home appliances you use",
-    image: require("../OtherAppliances.png"),
+    image: require("../assets/OtherAppliances.png"),
     options: [
       { id: "other-0", label: "No other Home Appliances", value: 0 },
       { id: "other-3", label: "3 other Home Appliances", value: 1 },

@@ -13,6 +13,7 @@ import {
   updateProfile,
 } from "firebase/auth";
 import { auth } from "./FirebaseConfig";
+import { clearAllUserBillDataCaches } from "../Common/Utils/cacheStorage";
 
 /**
  * Create a new account and set the displayName.
@@ -132,7 +133,9 @@ export const signInWithGoogleIdToken = async (idToken) => {
  * Returns { success, error }.
  */
 export const signOutUser = async () => {
+  const uid = auth.currentUser?.uid || null;
   try {
+    await clearAllUserBillDataCaches(uid);
     await signOut(auth);
     return { success: true, error: null };
   } catch (error) {

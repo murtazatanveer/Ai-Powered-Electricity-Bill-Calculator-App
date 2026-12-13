@@ -1,31 +1,26 @@
-import { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
   Image,
   ScrollView,
   StatusBar,
-  AccessibilityInfo,
-  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useFocusEffect } from "@react-navigation/native";
 
 import { useTheme, useThemedStyles } from "../Theme";
 import AppTopBar from "../Common/Components/AppTopBar";
 import ErrorPopup from "../Common/Components/ErrorPopup";
+import useHeroDimensions from "../Common/Hooks/useHeroDimensions";
 import SmartRecommendationSkeleton from "./Components/SmartRecommendationSkeleton";
 import MonthlyStatsCarousel from "./Components/MonthlyStatsCarousel";
 import StatusRiskBanner from "./Components/StatusRiskBanner";
 import BillImpactCard from "./Components/BillImpactCard";
+import useSmartRecommendationScreen from "./Hooks/useSmartRecommendationScreen";
 
-import apiClient, { getDisplayMessage } from "../Config/apiClient";
-import { API_ENDPOINTS } from "../Config/ApiEndpoint";
-
-const TOP_IMAGE_LIGHT = require("./Top-Image.png");
-const TOP_IMAGE_DARK = require("./Top-Image-dark.png");
-const NOT_FOUND_LIGHT = require("./NotFound.png");
-const NOT_FOUND_DARK = require("./NotFound-dark.png");
+const TOP_IMAGE_LIGHT = require("./assets/Top-Image.png");
+const TOP_IMAGE_DARK = require("./assets/Top-Image-dark.png");
+const NOT_FOUND_LIGHT = require("./assets/NotFound.png");
+const NOT_FOUND_DARK = require("./assets/NotFound-dark.png");
 
 const TIP_CARD_WIDTH = 268;
 const TIP_CARD_GAP = 12;
@@ -189,145 +184,18 @@ const createStyles = (theme) => {
 const SmartRecommendationScreen = () => {
   const { theme, colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
-  const { width: windowWidth } = useWindowDimensions();
-  const heroHeight = Math.round(windowWidth * (9 / 16));
+  const { windowWidth, heroHeight } = useHeroDimensions();
 
-  const [recommendation, setRecommendation] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState("");
-  const hasLoadedOnceRef = useRef(false);
-
-  const [typedHeadline, setTypedHeadline] = useState("");
-  const [isTyping, setIsTyping] = useState(false);
-  const [cursorVisible, setCursorVisible] = useState(true);
-
-  const [errorPopup, setErrorPopup] = useState({
-    visible: false,
-    title: "",
-    message: "",
-  });
-
-  const showErrorPopup = (title, message) => {
-    setErrorPopup({ visible: true, title, message });
-  };
-
-  const closeErrorPopup = () => {
-    setErrorPopup({ visible: false, title: "", message: "" });
-  };
-
-  const fetchRecommendation = useCallback(
-    async (activeRef = { current: true }) => {
-      if (!hasLoadedOnceRef.current) {
-        setIsLoading(true);
-      }
-      setLoadError("");
-
-      try {
-        const result = await apiClient.get(API_ENDPOINTS.RECOMMENDATION.GET);
-
-        if (!activeRef.current) return;
-
-        if (result.status === 401 || result.status === 422) {
-          return;
-        }
-
-        if (result.success && result.status === 200 && result.data) {
-          setRecommendation(result.data);
-          hasLoadedOnceRef.current = true;
-        } else if (result.status === 404) {
-          setRecommendation(null);
-          setLoadError(
-            getDisplayMessage(
-              result,
-              "No intermediate reading found for this cycle.",
-            ),
-          );
-        } else {
-          showErrorPopup(
-            "Request Failed",
-            getDisplayMessage(
-              result,
-              "Could not generate recommendations. Please try again.",
-            ),
-          );
-        }
-      } catch {
-        if (!activeRef.current) return;
-        showErrorPopup(
-          "Unexpected Error",
-          "Something went wrong. Please try again.",
-        );
-      } finally {
-        if (activeRef.current) setIsLoading(false);
-      }
-    },
-    [],
-  );
-
-  useFocusEffect(
-    useCallback(() => {
-      const activeRef = { current: true };
-      fetchRecommendation(activeRef);
-      return () => {
-        activeRef.current = false;
-      };
-    }, [fetchRecommendation]),
-  );
-
-  // ---------- Typewriter animation with blinking vertical cursor ----------
-  const rawHeadline = recommendation?.headline || "";
-
-  useEffect(() => {
-    if (!rawHeadline) {
-      setTypedHeadline("");
-      setIsTyping(false);
-      return undefined;
-    }
-
-    let active = true;
-    let typeInterval = null;
-    let blinkInterval = null;
-
-    const startTyping = (reduceMotion) => {
-      if (!active) return;
-
-      if (reduceMotion) {
-        setTypedHeadline(rawHeadline);
-        setIsTyping(false);
-        return;
-      }
-
-      let index = 0;
-      setTypedHeadline("");
-      setIsTyping(true);
-      setCursorVisible(true);
-
-      blinkInterval = setInterval(() => {
-        setCursorVisible((prev) => !prev);
-      }, 420);
-
-      typeInterval = setInterval(() => {
-        index += 1;
-        setTypedHeadline(rawHeadline.slice(0, index));
-        if (index >= rawHeadline.length) {
-          clearInterval(typeInterval);
-          clearInterval(blinkInterval);
-          setIsTyping(false);
-          setCursorVisible(false);
-        }
-      }, 26);
-    };
-
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then(startTyping)
-      .catch(() => startTyping(false));
-
-    return () => {
-      active = false;
-      if (typeInterval) clearInterval(typeInterval);
-      if (blinkInterval) clearInterval(blinkInterval);
-    };
-  }, [rawHeadline]);
+  const {
+    recommendation,
+    isLoading,
+    loadError,
+    typedHeadline,
+    isTyping,
+    cursorVisible,
+    errorPopup,
+    closeErrorPopup,
+  } = useSmartRecommendationScreen();
 
   if (isLoading) {
     return (

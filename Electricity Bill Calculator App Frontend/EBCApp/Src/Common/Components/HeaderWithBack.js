@@ -81,6 +81,7 @@ const HeaderWithBack = ({
   showCornerSquare = true,
   surfaceVariant = "dark",
   rounded = false,
+  reserveRightSlot = true,
 }) => {
   const { colors } = useTheme();
   const styles = useThemedStyles(createStyles);
@@ -146,9 +147,9 @@ const HeaderWithBack = ({
         >
           <Ionicons name={rightIcon} size={20} color={colors.primary} />
         </Pressable>
-      ) : (
+      ) : reserveRightSlot ? (
         <View style={styles.rightPlaceholder} />
-      )}
+      ) : null}
     </View>
   );
 };
