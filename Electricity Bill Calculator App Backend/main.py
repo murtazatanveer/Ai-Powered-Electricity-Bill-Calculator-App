@@ -11,7 +11,11 @@ from Configuration.config import settings
 from Configuration.firestore_client import get_db, close_db
 from Configuration.firebase_client import get_firebase_app
 from Configuration.gemini_client import get_gemini_client
-from Configuration.redis_client import get_redis, close_redis
+from Configuration.redis_client import (
+    get_redis,
+    close_redis,
+    describeRedisTarget,
+)
 from Dependencies.rateLimiter import rateLimitIp
 from TariffDataExtraction.tariffDataScheduler import scheduler, registerJobs
 from Services.Shared.mlModelLoader import loadModel
@@ -50,11 +54,16 @@ async def lifespan(app: FastAPI):
     logger.info("✅ Gemini client ready → %s", settings.gemini_model)
 
     # ── Redis (async) ──
+    redisTarget = describeRedisTarget()
     try:
         await get_redis().ping()
-        logger.info("✅ Redis client ready")
+        logger.info("✅ Redis client ready → %s", redisTarget)
     except Exception:
-        logger.warning("⚠️ Redis unreachable on startup; continuing without Redis warmup", exc_info=True)
+        logger.error(
+            "❌ Redis unreachable → %s; caching and rate limiting are degraded",
+            redisTarget,
+            exc_info=True,
+        )
 
     # ── ML model (load once) ──
     loadModel()

@@ -112,7 +112,7 @@ async def _checkSlidingWindow(
         )
         return bool(int(allowed)), retryAfter
     except Exception:
-        logger.warning(
+        logger.error(
             "Redis rate-limit check failed for %s:%s; failing open",
             group,
             dimension,

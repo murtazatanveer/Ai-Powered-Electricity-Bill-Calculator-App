@@ -28,7 +28,7 @@ async def getBillData(uid: str, bypassCache: bool = False) -> dict | None:
             if cached is not None:
                 return json.loads(cached)
         except Exception:
-            logger.warning("Redis read failed for %s; falling back to Firestore", cacheKey, exc_info=True)
+            logger.error("Redis read failed for %s; falling back to Firestore", cacheKey, exc_info=True)
 
     billData = await getDoc("BillData", uid)
     if billData is None:
@@ -42,7 +42,7 @@ async def getBillData(uid: str, bypassCache: bool = False) -> dict | None:
         try:
             await get_redis().set(cacheKey, json.dumps(billData), ex=BILL_DATA_TTL_SECONDS)
         except Exception:
-            logger.warning("Redis write failed for %s; continuing with Firestore data", cacheKey, exc_info=True)
+            logger.error("Redis write failed for %s; continuing with Firestore data", cacheKey, exc_info=True)
 
     return billData
 
@@ -53,4 +53,4 @@ async def invalidateBillDataCache(uid: str) -> None:
     try:
         await get_redis().delete(cacheKey)
     except Exception:
-        logger.warning("Redis delete failed for %s", cacheKey, exc_info=True)
+        logger.error("Redis delete failed for %s", cacheKey, exc_info=True)

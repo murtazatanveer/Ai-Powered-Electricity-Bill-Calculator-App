@@ -20,7 +20,7 @@ async def getTariffRates() -> dict | None:
         if cached is not None:
             return json.loads(cached)
     except Exception:
-        logger.warning("Redis read failed for %s; falling back to Firestore", TARIFF_RATES_CACHE_KEY, exc_info=True)
+        logger.error("Redis read failed for %s; falling back to Firestore", TARIFF_RATES_CACHE_KEY, exc_info=True)
 
     # 2) Cache miss -> query Firestore
     tariffData = await getDoc("TariffRates", settings.tariff_data_document_id)
@@ -39,7 +39,7 @@ async def getTariffRates() -> dict | None:
             ex=TARIFF_RATES_TTL_SECONDS,
         )
     except Exception:
-        logger.warning("Redis write failed for %s; continuing with Firestore data", TARIFF_RATES_CACHE_KEY, exc_info=True)
+        logger.error("Redis write failed for %s; continuing with Firestore data", TARIFF_RATES_CACHE_KEY, exc_info=True)
 
     return tariffData
 
@@ -50,4 +50,4 @@ async def invalidateTariffRatesCache() -> None:
         await get_redis().delete(TARIFF_RATES_CACHE_KEY)
         logger.info("Invalidated Redis cache key %s", TARIFF_RATES_CACHE_KEY)
     except Exception:
-        logger.warning("Redis delete failed for %s", TARIFF_RATES_CACHE_KEY, exc_info=True)
+        logger.error("Redis delete failed for %s", TARIFF_RATES_CACHE_KEY, exc_info=True)

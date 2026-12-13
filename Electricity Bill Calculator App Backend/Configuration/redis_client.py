@@ -1,9 +1,23 @@
 import logging
+from urllib.parse import urlsplit
+
 from redis.asyncio import Redis
 
 from Configuration.config import settings
 
 logger = logging.getLogger(__name__)
+
+
+def describeRedisTarget() -> str:
+    """Return a credential-free description of the Redis target for logs."""
+    try:
+        parts = urlsplit(settings.redis_url)
+        host = parts.hostname or "unknown"
+        port = parts.port or 6379
+        db = (parts.path or "").lstrip("/") or "0"
+        return f"{parts.scheme}://{host}:{port}/{db}"
+    except Exception:
+        return "unparseable-redis-url"
 
 _redis: Redis | None = None
 

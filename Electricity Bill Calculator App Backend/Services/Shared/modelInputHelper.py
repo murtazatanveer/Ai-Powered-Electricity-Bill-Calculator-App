@@ -31,7 +31,7 @@ async def getModelInput(uid: str) -> dict | None:
         if cached is not None:
             return json.loads(cached)
     except Exception:
-        logger.warning("Redis read failed for %s; falling back to Firestore", cacheKey, exc_info=True)
+        logger.error("Redis read failed for %s; falling back to Firestore", cacheKey, exc_info=True)
 
     modelInput = await getDoc("ModelInputs", uid)
     if modelInput is None:
@@ -44,7 +44,7 @@ async def getModelInput(uid: str) -> dict | None:
     try:
         await get_redis().set(cacheKey, json.dumps(modelInput), ex=MODEL_INPUTS_TTL_SECONDS)
     except Exception:
-        logger.warning("Redis write failed for %s; continuing with Firestore data", cacheKey, exc_info=True)
+        logger.error("Redis write failed for %s; continuing with Firestore data", cacheKey, exc_info=True)
 
     return modelInput
 
@@ -55,4 +55,4 @@ async def invalidateModelInputCache(uid: str) -> None:
     try:
         await get_redis().delete(cacheKey)
     except Exception:
-        logger.warning("Redis delete failed for %s", cacheKey, exc_info=True)
+        logger.error("Redis delete failed for %s", cacheKey, exc_info=True)
