@@ -8,7 +8,7 @@ import {
   Modal,
   Pressable,
 } from "react-native";
-import { BlurView } from "expo-blur";
+import ModalBackdrop from "./ModalBackdrop";
 import { useTheme, useThemedStyles } from "../../Theme";
 import PrimaryButton from "./PrimaryButton";
 
@@ -17,9 +17,6 @@ const createStyles = (theme) => {
   return {
     backdrop: {
       flex: 1,
-      backgroundColor: isDark
-        ? "rgba(0, 0, 0, 0.55)"
-        : "rgba(15, 23, 42, 0.28)",
       alignItems: "center",
       justifyContent: "center",
       paddingHorizontal: spacing.xl,
@@ -29,22 +26,26 @@ const createStyles = (theme) => {
       maxWidth: 380,
       backgroundColor: colors.surface,
       borderRadius: 20,
+      borderWidth: 1,
+      borderColor: isDark
+        ? "rgba(255, 255, 255, 0.14)"
+        : "rgba(15, 23, 42, 0.10)",
       padding: spacing.xl,
       ...Platform.select({
         ios: {
           shadowColor: "#000000",
-          shadowOffset: { width: 0, height: 12 },
-          shadowOpacity: isDark ? 0.45 : 0.16,
-          shadowRadius: 24,
+          shadowOffset: { width: 0, height: 14 },
+          shadowOpacity: isDark ? 0.52 : 0.22,
+          shadowRadius: 28,
         },
         android: {
-          elevation: 12,
+          elevation: 18,
         },
         default: {
           shadowColor: "#000000",
-          shadowOffset: { width: 0, height: 12 },
-          shadowOpacity: isDark ? 0.45 : 0.16,
-          shadowRadius: 24,
+          shadowOffset: { width: 0, height: 14 },
+          shadowOpacity: isDark ? 0.52 : 0.22,
+          shadowRadius: 28,
         },
       }),
     },
@@ -94,17 +95,17 @@ const InfoPopup = ({
       Animated.parallel([
         Animated.timing(backdropOpacity, {
           toValue: 1,
-          duration: 180,
-          useNativeDriver: true,
+          duration: 200,
+          useNativeDriver: Platform.OS !== "web",
         }),
         Animated.timing(cardOpacity, {
           toValue: 1,
           duration: 200,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== "web",
         }),
         Animated.spring(scaleValue, {
           toValue: 1,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== "web",
           damping: 18,
           stiffness: 200,
           mass: 0.8,
@@ -118,17 +119,17 @@ const InfoPopup = ({
       Animated.timing(backdropOpacity, {
         toValue: 0,
         duration: 160,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== "web",
       }),
       Animated.timing(scaleValue, {
         toValue: 0.94,
         duration: 160,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== "web",
       }),
       Animated.timing(cardOpacity, {
         toValue: 0,
         duration: 160,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== "web",
       }),
     ]).start(() => onClose?.());
   };
@@ -142,12 +143,7 @@ const InfoPopup = ({
       statusBarTranslucent
     >
       <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]}>
-        <BlurView
-          intensity={isDark ? 45 : 35}
-          tint={isDark ? "dark" : "light"}
-          experimentalBlurMethod="dimezisBlurView"
-          style={StyleSheet.absoluteFillObject}
-        />
+        <ModalBackdrop />
 
         <Pressable
           style={StyleSheet.absoluteFill}

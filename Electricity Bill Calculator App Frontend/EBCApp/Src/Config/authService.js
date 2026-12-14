@@ -118,12 +118,31 @@ export const signInWithGooglePopup = async () => {
  * Sign in with a Google OAuth ID token (used on Android & iOS via expo-auth-session).
  * Returns { success, user, error }.
  */
-export const signInWithGoogleIdToken = async (idToken) => {
+export const signInWithGoogleIdToken = async (idToken, accessToken = null) => {
   try {
-    const googleCredential = GoogleAuthProvider.credential(idToken);
+    const googleCredential = GoogleAuthProvider.credential(
+      idToken || null,
+      accessToken || null,
+    );
     const credential = await signInWithCredential(auth, googleCredential);
     return { success: true, user: credential.user, error: null };
   } catch (error) {
+    // On Android, an ID token issued for an Android OAuth Client ID can be
+    // rejected by Firebase JS SDK with `auth/invalid-credential` if its `aud`
+    // does not match the Web Client ID. Falling back to the Google access token
+    // verifies directly with Google and signs in cleanly.
+    if (error?.code === "auth/invalid-credential" && accessToken) {
+      try {
+        const fallbackCredential = GoogleAuthProvider.credential(
+          null,
+          accessToken,
+        );
+        const credential = await signInWithCredential(auth, fallbackCredential);
+        return { success: true, user: credential.user, error: null };
+      } catch (fallbackError) {
+        return { success: false, user: null, error: fallbackError };
+      }
+    }
     return { success: false, user: null, error };
   }
 };

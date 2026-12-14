@@ -153,7 +153,6 @@ const SignUpScreen = ({ navigation }) => {
     fullName,
     email,
     password,
-    agreeToTerms,
     isLoading,
     errors,
     banner,
@@ -166,7 +165,6 @@ const SignUpScreen = ({ navigation }) => {
     handleFullNameChange,
     handleEmailChange,
     handlePasswordChange,
-    handleTermsToggle,
     handleSignUp,
     handleLoginRedirect,
     handleGoogleSignIn,
@@ -184,7 +182,7 @@ const SignUpScreen = ({ navigation }) => {
 
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <ScrollView
           contentContainerStyle={styles.scrollContent}
@@ -271,51 +269,12 @@ const SignUpScreen = ({ navigation }) => {
                 strength={passwordStrength}
               />
 
-              <Pressable
-                style={styles.termsRow}
-                onPress={handleTermsToggle}
-                disabled={isBusy}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: agreeToTerms, disabled: isBusy }}
-                hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-              >
-                <View
-                  style={[
-                    styles.checkbox,
-                    agreeToTerms && styles.checkboxChecked,
-                    !agreeToTerms && errors.terms && styles.checkboxError,
-                  ]}
-                >
-                  {agreeToTerms ? (
-                    <Ionicons
-                      name="checkmark"
-                      size={14}
-                      color={colors.onPrimary}
-                    />
-                  ) : null}
-                </View>
-                <Text style={styles.termsText} maxFontSizeMultiplier={1.35}>
-                  I agree to the{" "}
-                  <Text style={styles.termsLink}>Terms of Service</Text> and{" "}
-                  <Text style={styles.termsLink}>Privacy Policy</Text>
-                </Text>
-              </Pressable>
-              {errors.terms ? (
-                <Text
-                  style={styles.errorText}
-                  accessibilityLiveRegion="polite"
-                  maxFontSizeMultiplier={1.35}
-                >
-                  {errors.terms}
-                </Text>
-              ) : null}
-
               <PrimaryButton
                 title="Create Account"
                 onPress={handleSignUp}
                 loading={isLoading}
                 disabled={isGoogleLoading}
-                style={styles.submitButton}
+                style={[styles.submitButton, { marginTop: 12 }]}
               />
             </View>
 

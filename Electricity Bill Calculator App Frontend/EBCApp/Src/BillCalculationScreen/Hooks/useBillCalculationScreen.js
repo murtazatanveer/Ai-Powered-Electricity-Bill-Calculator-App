@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated } from "react-native";
+import { Animated, Platform } from "react-native";
 
 import { imageToFormPart } from "../../BillDataScreen/Utils/validateBillImage";
 import { describeStatusChange } from "../Utils/statusChange";
@@ -56,18 +56,18 @@ const useBillCalculationScreen = ({ navigation } = {}) => {
       Animated.timing(headerOpacity, {
         toValue: 1,
         duration: 280,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== "web",
       }),
       Animated.parallel([
         Animated.timing(formTranslateY, {
           toValue: 0,
           duration: 320,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== "web",
         }),
         Animated.timing(formOpacity, {
           toValue: 1,
           duration: 320,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== "web",
         }),
       ]),
     ]).start();

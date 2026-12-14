@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Animated, Text, View, AccessibilityInfo } from "react-native";
+import { Animated, Text, View, AccessibilityInfo, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useThemedStyles } from "../../Theme";
 
@@ -61,12 +61,12 @@ const AuthToast = ({ message, visible, onHide, durationMs = 2400 }) => {
           Animated.timing(opacity, {
             toValue: 1,
             duration: 180,
-            useNativeDriver: true,
+            useNativeDriver: Platform.OS !== "web",
           }),
           Animated.timing(translateY, {
             toValue: 0,
             duration: 180,
-            useNativeDriver: true,
+            useNativeDriver: Platform.OS !== "web",
           }),
         ]).start();
       }
@@ -82,12 +82,12 @@ const AuthToast = ({ message, visible, onHide, durationMs = 2400 }) => {
           Animated.timing(opacity, {
             toValue: 0,
             duration: 160,
-            useNativeDriver: true,
+            useNativeDriver: Platform.OS !== "web",
           }),
           Animated.timing(translateY, {
             toValue: 8,
             duration: 160,
-            useNativeDriver: true,
+            useNativeDriver: Platform.OS !== "web",
           }),
         ]).start(() => {
           if (active) onHideRef.current?.();

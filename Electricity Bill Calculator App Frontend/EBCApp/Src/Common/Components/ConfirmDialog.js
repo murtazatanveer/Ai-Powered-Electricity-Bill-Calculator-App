@@ -8,7 +8,7 @@ import {
   Modal,
   Pressable,
 } from "react-native";
-import { BlurView } from "expo-blur";
+import ModalBackdrop from "./ModalBackdrop";
 import { useTheme, useThemedStyles } from "../../Theme";
 
 const createStyles = (theme) => {
@@ -123,16 +123,16 @@ const ConfirmDialog = ({
         Animated.timing(backdropOpacity, {
           toValue: 1,
           duration: 180,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== "web",
         }),
         Animated.timing(cardOpacity, {
           toValue: 1,
           duration: 200,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== "web",
         }),
         Animated.spring(scaleValue, {
           toValue: 1,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== "web",
           damping: 18,
           stiffness: 200,
           mass: 0.8,
@@ -147,17 +147,17 @@ const ConfirmDialog = ({
       Animated.timing(backdropOpacity, {
         toValue: 0,
         duration: 160,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== "web",
       }),
       Animated.timing(scaleValue, {
         toValue: 0.94,
         duration: 160,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== "web",
       }),
       Animated.timing(cardOpacity, {
         toValue: 0,
         duration: 160,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== "web",
       }),
     ]).start(() => onCancel?.());
   };
@@ -171,12 +171,7 @@ const ConfirmDialog = ({
       statusBarTranslucent
     >
       <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]}>
-        <BlurView
-          intensity={isDark ? 45 : 35}
-          tint={isDark ? "dark" : "light"}
-          experimentalBlurMethod="dimezisBlurView"
-          style={StyleSheet.absoluteFillObject}
-        />
+        <ModalBackdrop />
 
         <Pressable
           style={StyleSheet.absoluteFill}

@@ -5,6 +5,7 @@ import {
   Text,
   View,
   AccessibilityInfo,
+  Platform,
 } from "react-native";
 import { useTheme, useThemedStyles } from "../../Theme";
 
@@ -114,12 +115,12 @@ const AuthFeedbackBanner = ({
           Animated.timing(opacity, {
             toValue: 1,
             duration: 180,
-            useNativeDriver: true,
+            useNativeDriver: Platform.OS !== "web",
           }),
           Animated.timing(translateY, {
             toValue: 0,
             duration: 180,
-            useNativeDriver: true,
+            useNativeDriver: Platform.OS !== "web",
           }),
         ]).start();
       })

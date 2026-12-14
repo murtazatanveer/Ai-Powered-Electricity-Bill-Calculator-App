@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
-import { View, Text, Image, Pressable } from "react-native";
+import { View, Text, Image, Pressable, Platform } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme, useThemedStyles } from "../../Theme";
 import apiClient, { getDisplayMessage } from "../../Config/apiClient";
@@ -49,9 +50,10 @@ const createStyles = (theme) => {
   };
 };
 
-const AppTopBar = () => {
+const AppTopBar = ({ showBell = true }) => {
   const { isDark, colors } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const insets = useSafeAreaInsets();
 
   const bellRef = useRef(null);
   const requestIdRef = useRef(0);
@@ -108,7 +110,8 @@ const AppTopBar = () => {
     if (bellRef.current?.measureInWindow) {
       bellRef.current.measureInWindow((_x, y, _w, h) => {
         if (typeof y === "number" && typeof h === "number" && y + h > 0) {
-          setAnchorTop(Math.round(y + h + 8));
+          const androidOffset = Platform.OS === "android" ? insets.top : 0;
+          setAnchorTop(Math.round(y + h + androidOffset + 8));
         }
         setPopoverVisible(true);
       });
@@ -117,7 +120,7 @@ const AppTopBar = () => {
     }
 
     fetchNotifications();
-  }, [popoverVisible, fetchNotifications]);
+  }, [popoverVisible, fetchNotifications, insets.top]);
 
   return (
     <View style={styles.topBar}>
@@ -137,32 +140,36 @@ const AppTopBar = () => {
         Electricity Bill{" "}
         <Text style={styles.titleAccent}>CALCULATOR</Text>
       </Text>
-      <Pressable
-        ref={bellRef}
-        onPress={handleBellPress}
-        accessibilityRole="button"
-        accessibilityLabel="Notifications"
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-        style={({ pressed }) => [
-          styles.bellButton,
-          pressed && styles.bellButtonPressed,
-        ]}
-      >
-        <Ionicons
-          name="notifications-outline"
-          size={20}
-          color={colors.primary}
-        />
-      </Pressable>
+      {showBell ? (
+        <>
+          <Pressable
+            ref={bellRef}
+            onPress={handleBellPress}
+            accessibilityRole="button"
+            accessibilityLabel="Notifications"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            style={({ pressed }) => [
+              styles.bellButton,
+              pressed && styles.bellButtonPressed,
+            ]}
+          >
+            <Ionicons
+              name="notifications-outline"
+              size={20}
+              color={colors.primary}
+            />
+          </Pressable>
 
-      <NotificationPopover
-        visible={popoverVisible}
-        anchorTop={anchorTop}
-        loading={loading}
-        notifications={notifications}
-        errorMessage={errorMessage}
-        onClose={handleClose}
-      />
+          <NotificationPopover
+            visible={popoverVisible}
+            anchorTop={anchorTop}
+            loading={loading}
+            notifications={notifications}
+            errorMessage={errorMessage}
+            onClose={handleClose}
+          />
+        </>
+      ) : null}
     </View>
   );
 };

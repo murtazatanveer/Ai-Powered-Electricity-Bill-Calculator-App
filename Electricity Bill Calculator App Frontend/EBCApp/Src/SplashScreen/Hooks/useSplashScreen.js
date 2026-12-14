@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Animated } from "react-native";
+import { Animated, Platform } from "react-native";
 
 import { auth } from "../../Config/FirebaseConfig";
 
@@ -20,7 +20,7 @@ const useSplashScreen = ({ navigation } = {}) => {
       Animated.timing(screenOpacity, {
         toValue: 0,
         duration: 300,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== "web",
       }).start(() => {
         navigation?.replace(targetRoute);
       });
@@ -37,12 +37,12 @@ const useSplashScreen = ({ navigation } = {}) => {
       Animated.timing(scaleValue, {
         toValue: 1,
         duration: 750,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== "web",
       }),
       Animated.timing(opacityValue, {
         toValue: 1,
         duration: 750,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== "web",
       }),
     ]).start();
 

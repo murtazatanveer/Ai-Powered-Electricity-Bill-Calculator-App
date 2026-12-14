@@ -113,7 +113,7 @@ const BillDataScreen = ({ navigation, route }) => {
 
   if (isCheckingExistence) {
     return (
-      <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+      <SafeAreaView style={styles.safe} edges={["top", "bottom", "left", "right"]}>
         <StatusBar
           barStyle={theme.bodyStatusBarStyle}
           backgroundColor={colors.canvas}
@@ -125,12 +125,12 @@ const BillDataScreen = ({ navigation, route }) => {
 
   if (cycleExpiredMessage) {
     return (
-      <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+      <SafeAreaView style={styles.safe} edges={["top", "bottom", "left", "right"]}>
         <StatusBar
           barStyle={theme.bodyStatusBarStyle}
           backgroundColor={colors.canvas}
         />
-        <AppTopBar />
+        <AppTopBar showBell={false} />
         <View style={styles.cycleExpiredWrap}>
           <EmptyState
             title="Billing Cycle Expired"
@@ -142,7 +142,7 @@ const BillDataScreen = ({ navigation, route }) => {
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+    <SafeAreaView style={styles.safe} edges={["top", "bottom", "left", "right"]}>
       <StatusBar
         barStyle={theme.bodyStatusBarStyle}
         backgroundColor={colors.canvas}
@@ -153,7 +153,7 @@ const BillDataScreen = ({ navigation, route }) => {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <AppTopBar />
+        <AppTopBar showBell={false} />
 
         <View style={styles.topHeroWrap}>
           <Image

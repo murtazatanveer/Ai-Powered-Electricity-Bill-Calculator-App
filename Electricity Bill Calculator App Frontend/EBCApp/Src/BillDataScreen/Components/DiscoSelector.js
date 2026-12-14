@@ -207,6 +207,8 @@ const DiscoSelector = ({ value, onChange, error }) => {
         <FlatList
           data={DISCOS}
           keyExtractor={(item) => item.value}
+          style={{ flexGrow: 0 }}
+          nestedScrollEnabled
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.list}
           renderItem={({ item }) => {

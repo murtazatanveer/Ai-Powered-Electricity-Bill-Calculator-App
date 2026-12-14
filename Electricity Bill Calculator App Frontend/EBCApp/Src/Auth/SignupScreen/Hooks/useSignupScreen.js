@@ -40,7 +40,6 @@ const useSignupScreen = ({ navigation } = {}) => {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [agreeToTerms, setAgreeToTerms] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   const [errors, setErrors] = useState({
@@ -127,11 +126,6 @@ const useSignupScreen = ({ navigation } = {}) => {
     clearFieldError("password");
   };
 
-  const handleTermsToggle = () => {
-    setAgreeToTerms((prev) => !prev);
-    if (errors.terms) setErrors((prev) => ({ ...prev, terms: "" }));
-  };
-
   // ---------- Submit ----------
   const handleSignUp = async () => {
     if (isBusy) return;
@@ -139,16 +133,12 @@ const useSignupScreen = ({ navigation } = {}) => {
     const nameError = validateFullName(fullName);
     const emailError = validateEmail(email);
     const passwordError = validatePassword(password);
-    const termsError = agreeToTerms
-      ? ""
-      : "You must accept the Terms to continue";
 
-    if (nameError || emailError || passwordError || termsError) {
+    if (nameError || emailError || passwordError) {
       setErrors({
         fullName: nameError,
         email: emailError,
         password: passwordError,
-        terms: termsError,
       });
       setBanner({ type: null, message: "" });
       return;
@@ -158,7 +148,6 @@ const useSignupScreen = ({ navigation } = {}) => {
       fullName: "",
       email: "",
       password: "",
-      terms: "",
     });
     setIsLoading(true);
     setBanner({ type: null, message: "" });
@@ -248,7 +237,6 @@ const useSignupScreen = ({ navigation } = {}) => {
     fullName,
     email,
     password,
-    agreeToTerms,
     isLoading,
     errors,
     banner,
@@ -261,7 +249,6 @@ const useSignupScreen = ({ navigation } = {}) => {
     handleFullNameChange,
     handleEmailChange,
     handlePasswordChange,
-    handleTermsToggle,
     handleSignUp,
     handleLoginRedirect,
     handleGoogleSignIn,

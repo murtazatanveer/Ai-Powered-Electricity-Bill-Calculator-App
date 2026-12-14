@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { View, Text, Pressable, Platform } from "react-native";
+import { View, Text, Pressable, Platform, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BlurView } from "expo-blur";
 import { Image } from "expo-image";
@@ -421,7 +421,7 @@ const FloatingTabBar = ({ state, descriptors, navigation }) => {
     setPhotoSuppressed(true);
     setFeedback({
       title: "Profile Photo Removed",
-      message: "Your emails naming initials will be shown until you add a new profile photo.",
+      message: "Your email naming initials will be shown until you add a new profile photo.",
     });
   };
 
@@ -467,7 +467,6 @@ const FloatingTabBar = ({ state, descriptors, navigation }) => {
           <BlurView
             intensity={isDark ? 55 : 65}
             tint={isDark ? "dark" : "light"}
-            experimentalBlurMethod="dimezisBlurView"
             style={styles.capsuleBlur}
           >
             <View style={styles.capsule} accessibilityRole="tablist">
@@ -589,7 +588,12 @@ const FloatingTabBar = ({ state, descriptors, navigation }) => {
         headerAlign="center"
         closeIcon="close"
       >
-        <View style={styles.sheetBody}>
+        <ScrollView
+          contentContainerStyle={styles.sheetBody}
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+          nestedScrollEnabled
+        >
           <View style={styles.profileCard}>
             <Pressable
               onPress={handleAvatarPress}
@@ -682,7 +686,7 @@ const FloatingTabBar = ({ state, descriptors, navigation }) => {
             variant="danger"
             style={styles.actionButtonRounded}
           />
-        </View>
+        </ScrollView>
       </BottomSheetModal>
 
       <ProfilePhotoActionsPopup

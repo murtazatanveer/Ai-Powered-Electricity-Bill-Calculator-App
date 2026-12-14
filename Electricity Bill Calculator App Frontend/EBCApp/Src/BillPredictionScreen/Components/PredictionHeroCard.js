@@ -80,7 +80,7 @@ const PredictionHeroCard = ({ prediction, animationKey = 0 }) => {
       toValue: 0,
       duration: 3400,
       easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== "web",
     }).start();
 
     const waveLoop = Animated.loop(
@@ -89,13 +89,13 @@ const PredictionHeroCard = ({ prediction, animationKey = 0 }) => {
           toValue: -60,
           duration: 3600,
           easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== "web",
         }),
         Animated.timing(waveShift, {
           toValue: 0,
           duration: 3600,
           easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== "web",
         }),
       ]),
     );

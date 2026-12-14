@@ -1,3 +1,6 @@
+import { Platform } from "react-native";
+import { File as ExpoFile } from "expo-file-system";
+
 // Allowed image MIME types
 export const ALLOWED_IMAGE_TYPES = [
   "image/png",
@@ -52,26 +55,61 @@ export const validateBillImage = (image) => {
 };
 
 /**
+ * Resolves the exact byte size of an expo-image-picker asset.
+ * On Android, `asset.fileSize` is sometimes null/undefined; fall back to
+ * reading the file metadata via expo-file-system.
+ */
+export const resolvePickedImageSize = (asset) => {
+  if (typeof asset?.fileSize === "number" && asset.fileSize > 0) {
+    return asset.fileSize;
+  }
+  if (Platform.OS !== "web" && asset?.uri) {
+    try {
+      const info = new ExpoFile(asset.uri);
+      if (typeof info.size === "number" && info.size > 0) {
+        return info.size;
+      }
+    } catch {
+      // Ignore file-stat failures; validation will proceed without size
+    }
+  }
+  return null;
+};
+
+const resolveMimeType = (image) => {
+  const raw = (image?.type || "").toLowerCase().trim();
+  if (raw.startsWith("image/")) {
+    return raw === "image/jpg" ? "image/jpeg" : raw;
+  }
+  const name = (image?.name || image?.uri || "").toLowerCase();
+  if (name.endsWith(".png")) return "image/png";
+  if (name.endsWith(".webp")) return "image/webp";
+  if (name.endsWith(".heic")) return "image/heic";
+  if (name.endsWith(".heif")) return "image/heif";
+  return "image/jpeg";
+};
+
+/**
  * Converts an expo-image-picker asset into a Blob/File ready for FormData.
- * Handles both web (fetch from blob URL) and native (fetch from file:// URI).
- *
- * On web: returns a real File object with proper name + MIME.
- * On native: returns a Blob (FormData on native accepts { uri, name, type }).
+ * Handles both web (fetch from blob URL) and native (file:// URI part).
  */
 export const imageToFormPart = async (image) => {
+  const mimeType = resolveMimeType(image);
+  const fileName = image.name || "bill.jpg";
+
   // On web we can fetch the blob URL and wrap it in a File
-  if (typeof window !== "undefined" && typeof File !== "undefined") {
+  if (Platform.OS === "web" && typeof File !== "undefined") {
     const res = await fetch(image.uri);
     const blob = await res.blob();
-    return new File([blob], image.name || "bill.jpg", {
-      type: image.type || blob.type || "image/jpeg",
+    return new File([blob], fileName, {
+      type: mimeType || blob.type || "image/jpeg",
     });
   }
 
-  // On native, react-native's FormData accepts this shape directly
+  // On native (Android / iOS), React Native's FormData accepts { uri, name, type }
   return {
     uri: image.uri,
-    name: image.name || "bill.jpg",
-    type: image.type || "image/jpeg",
+    name: fileName,
+    type: mimeType,
   };
 };

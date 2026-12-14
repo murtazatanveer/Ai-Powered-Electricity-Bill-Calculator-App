@@ -8,9 +8,12 @@ import {
   ActivityIndicator,
   Animated,
   AccessibilityInfo,
+  StyleSheet,
   useWindowDimensions,
+  Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import ModalBackdrop from "./ModalBackdrop";
 import { useTheme, useThemedStyles } from "../../Theme";
 
 const MAX_LIST_HEIGHT = 300;
@@ -131,7 +134,7 @@ const NotificationPopover = ({
   errorMessage = "",
   onClose,
 }) => {
-  const { theme, colors } = useTheme();
+  const { theme, colors, isDark } = useTheme();
   const styles = useThemedStyles(createStyles);
   const { width: windowWidth } = useWindowDimensions();
 
@@ -157,7 +160,7 @@ const NotificationPopover = ({
         Animated.timing(progress, {
           toValue: 1,
           duration: 180,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== "web",
         }).start();
       })
       .catch(() => {
@@ -195,6 +198,7 @@ const NotificationPopover = ({
       onRequestClose={onClose}
     >
       <View style={styles.overlay} pointerEvents="box-none">
+        <ModalBackdrop />
         <Pressable
           style={styles.backdrop}
           onPress={onClose}

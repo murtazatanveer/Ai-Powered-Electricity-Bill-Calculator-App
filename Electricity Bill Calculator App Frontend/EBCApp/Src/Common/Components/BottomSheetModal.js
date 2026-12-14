@@ -7,8 +7,12 @@ import {
   Animated,
   Easing,
   Modal,
+  useWindowDimensions,
+  Platform,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import ModalBackdrop from "./ModalBackdrop";
 import { useTheme, useThemedStyles } from "../../Theme";
 
 const MODAL_START_OFFSET = 600;
@@ -32,9 +36,12 @@ const createStyles = (theme) => {
       paddingHorizontal: spacing.xl,
       paddingTop: spacing.lg,
       paddingBottom: spacing.xl,
-      maxHeight: "82%",
+      flexShrink: 1,
       overflow: "hidden",
       ...elevation.stickyChrome,
+    },
+    bodyWrap: {
+      flexShrink: 1,
     },
     headerRow: {
       flexDirection: "row",
@@ -107,8 +114,16 @@ const BottomSheetModal = ({
   closeAccessibilityLabel = "Close",
   children,
 }) => {
-  const { colors } = useTheme();
+  const { colors, isDark, theme } = useTheme();
   const styles = useThemedStyles(createStyles);
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const sheetBottomPadding = theme.spacing.xl + insets.bottom;
+  const maxSheetHeight = Math.round(windowHeight * 0.82);
+  const maxBodyHeight = Math.max(
+    180,
+    Math.round(windowHeight * 0.65) - insets.bottom,
+  );
   const isCentered = headerAlign === "center";
   const translateY = useRef(new Animated.Value(MODAL_START_OFFSET)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
@@ -122,11 +137,11 @@ const BottomSheetModal = ({
         Animated.timing(backdropOpacity, {
           toValue: 1,
           duration: 220,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== "web",
         }),
         Animated.spring(translateY, {
           toValue: 0,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== "web",
           damping: 22,
           stiffness: 160,
           mass: 0.9,
@@ -140,12 +155,12 @@ const BottomSheetModal = ({
       Animated.timing(backdropOpacity, {
         toValue: 0,
         duration: 180,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== "web",
       }),
       Animated.timing(translateY, {
         toValue: MODAL_START_OFFSET,
         duration: 220,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== "web",
         easing: Easing.in(Easing.cubic),
       }),
     ]).start(() => onClose?.());
@@ -160,12 +175,22 @@ const BottomSheetModal = ({
       statusBarTranslucent
     >
       <Animated.View style={[styles.backdrop, { opacity: backdropOpacity }]}>
+        <ModalBackdrop />
         <Pressable
           style={styles.dismiss}
           onPress={handleClose}
           accessibilityLabel="Close modal backdrop"
         />
-        <Animated.View style={[styles.sheet, { transform: [{ translateY }] }]}>
+        <Animated.View
+          style={[
+            styles.sheet,
+            {
+              maxHeight: maxSheetHeight,
+              paddingBottom: sheetBottomPadding,
+              transform: [{ translateY }],
+            },
+          ]}
+        >
           <View style={[styles.headerRow, isCentered && styles.headerRowCenter]}>
             <View
               style={[styles.headerText, isCentered && styles.headerTextCenter]}
@@ -208,7 +233,9 @@ const BottomSheetModal = ({
               )}
             </Pressable>
           </View>
-          {children}
+          <View style={[styles.bodyWrap, { maxHeight: maxBodyHeight }]}>
+            {children}
+          </View>
         </Animated.View>
       </Animated.View>
     </Modal>

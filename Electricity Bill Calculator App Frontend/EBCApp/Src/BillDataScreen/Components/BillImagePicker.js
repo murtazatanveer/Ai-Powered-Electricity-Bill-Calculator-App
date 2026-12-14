@@ -1,6 +1,7 @@
 import { View, Text, Image, Pressable, Platform } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useTheme, useThemedStyles } from "../../Theme";
+import { resolvePickedImageSize } from "../Utils/validateBillImage";
 
 const createStyles = (theme) => {
   const { colors, spacing, typography } = theme;
@@ -119,8 +120,8 @@ const BillImagePicker = ({
 
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
-        allowsEditing: true,
-        quality: 0.85,
+        allowsEditing: false,
+        quality: 1,
         exif: false,
       });
 
@@ -134,7 +135,7 @@ const BillImagePicker = ({
         uri: asset.uri,
         name: asset.fileName || `bill-${Date.now()}.jpg`,
         type: asset.mimeType || "image/jpeg",
-        size: asset.fileSize || null,
+        size: resolvePickedImageSize(asset),
         width: asset.width || null,
         height: asset.height || null,
       });

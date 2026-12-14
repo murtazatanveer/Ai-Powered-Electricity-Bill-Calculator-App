@@ -84,7 +84,7 @@ const PastMonthlyCyclesScreen = ({ navigation, route }) => {
   } = usePastMonthlyCyclesScreen({ navigation, route });
 
   return (
-    <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+    <SafeAreaView style={styles.safe} edges={["top", "bottom", "left", "right"]}>
       <StatusBar
         barStyle={theme.bodyStatusBarStyle}
         backgroundColor={colors.canvas}
@@ -92,14 +92,14 @@ const PastMonthlyCyclesScreen = ({ navigation, route }) => {
 
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <AppTopBar />
+          <AppTopBar showBell={false} />
 
           <View style={styles.topHeroWrap}>
             <Image

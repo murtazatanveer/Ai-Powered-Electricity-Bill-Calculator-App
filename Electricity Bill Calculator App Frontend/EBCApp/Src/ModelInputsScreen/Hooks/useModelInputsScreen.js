@@ -191,6 +191,8 @@ const useModelInputsScreen = ({ navigation, route } = {}) => {
     isLoading,
     errorPopup,
     closeErrorPopup,
+    completedCount,
+    totalFields,
     allCompleted,
     submitLabel,
     handleSelect,

@@ -2,7 +2,10 @@ import { View, Text, Image, Pressable, Platform } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { useTheme, useThemedStyles } from "../../Theme";
-import { validateBillImage } from "../../BillDataScreen/Utils/validateBillImage";
+import {
+  validateBillImage,
+  resolvePickedImageSize,
+} from "../../BillDataScreen/Utils/validateBillImage";
 
 const createStyles = (theme) => {
   const { colors, spacing, typography } = theme;
@@ -106,8 +109,8 @@ const MeterImageUpload = ({ image, disabled, onPick, onRemove, onReject }) => {
 
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
-        allowsEditing: true,
-        quality: 0.85,
+        allowsEditing: false,
+        quality: 1,
         exif: false,
       });
 
@@ -118,7 +121,7 @@ const MeterImageUpload = ({ image, disabled, onPick, onRemove, onReject }) => {
         uri: asset.uri,
         name: asset.fileName || `meter-${Date.now()}.jpg`,
         type: asset.mimeType || "image/jpeg",
-        size: asset.fileSize || null,
+        size: resolvePickedImageSize(asset),
       };
 
       const check = validateBillImage(picked);

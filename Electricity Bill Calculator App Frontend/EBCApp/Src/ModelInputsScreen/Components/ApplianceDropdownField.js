@@ -147,6 +147,8 @@ const ApplianceDropdownField = ({ field, selectedOption, onSelect }) => {
         <FlatList
           data={field.options}
           keyExtractor={(item) => item.id}
+          style={{ flexGrow: 0 }}
+          nestedScrollEnabled
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.list}
           renderItem={({ item }) => {

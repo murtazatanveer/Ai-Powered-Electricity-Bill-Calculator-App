@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, AccessibilityInfo } from "react-native";
+import { Animated, Easing, AccessibilityInfo, Platform } from "react-native";
 
 import useGoogleSignInFlow from "../../Common/Hooks/useGoogleSignInFlow";
 
@@ -36,7 +36,7 @@ const useWelcomeScreen = ({ navigation } = {}) => {
         Animated.timing(bottomBarSlide, {
           toValue: 1,
           duration: 1000,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== "web",
           easing: Easing.out(Easing.cubic),
         }).start();
 
@@ -44,7 +44,7 @@ const useWelcomeScreen = ({ navigation } = {}) => {
           toValue: 1,
           duration: 500,
           delay: 550,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== "web",
         }).start();
       })
       .catch(() => {
@@ -52,7 +52,7 @@ const useWelcomeScreen = ({ navigation } = {}) => {
         Animated.timing(bottomBarSlide, {
           toValue: 1,
           duration: 1000,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== "web",
           easing: Easing.out(Easing.cubic),
         }).start();
 
@@ -60,7 +60,7 @@ const useWelcomeScreen = ({ navigation } = {}) => {
           toValue: 1,
           duration: 500,
           delay: 550,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== "web",
         }).start();
       });
 

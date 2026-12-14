@@ -109,7 +109,7 @@ const useReadingsScreen = ({ navigation } = {}) => {
     (event) => {
       const { layoutMeasurement, contentOffset, contentSize } =
         event.nativeEvent;
-      if (contentOffset.y <= 0) return;
+      if (contentSize.height <= 0 || layoutMeasurement.height <= 0) return;
       const distanceFromBottom =
         contentSize.height - (contentOffset.y + layoutMeasurement.height);
       if (distanceFromBottom <= 180) {
@@ -209,6 +209,7 @@ const useReadingsScreen = ({ navigation } = {}) => {
     latestReadingDocId,
     thisMonthUnits,
     latestMonthLabel,
+    fetchNextPage,
     handleScroll,
     handleReadingPress,
     handleAddReading,

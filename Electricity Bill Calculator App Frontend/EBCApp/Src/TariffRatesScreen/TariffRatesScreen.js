@@ -149,7 +149,7 @@ const TariffRatesScreen = () => {
 
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+      <SafeAreaView style={styles.safe} edges={["top", "bottom", "left", "right"]}>
         <StatusBar
           barStyle={theme.bodyStatusBarStyle}
           backgroundColor={colors.canvas}
@@ -162,7 +162,7 @@ const TariffRatesScreen = () => {
 
   if (!tariff || categories.length === 0) {
     return (
-      <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+      <SafeAreaView style={styles.safe} edges={["top", "bottom", "left", "right"]}>
         <StatusBar
           barStyle={theme.bodyStatusBarStyle}
           backgroundColor={colors.canvas}
@@ -191,7 +191,7 @@ const TariffRatesScreen = () => {
   const lastUpdatedLabel = formatOrdinalDate(tariff?.updatedAt);
 
   return (
-    <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+    <SafeAreaView style={styles.safe} edges={["top", "bottom", "left", "right"]}>
       <StatusBar
         barStyle={theme.bodyStatusBarStyle}
         backgroundColor={colors.canvas}

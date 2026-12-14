@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Text, Animated } from "react-native";
+import { Text, Animated, Platform } from "react-native";
 import { useThemedStyles } from "../../Theme";
 
 const createStyles = (theme) => {
@@ -51,7 +51,7 @@ const InfoBanner = ({ type, message, onHide, autoDismissMs = 3000 }) => {
     Animated.timing(opacity, {
       toValue: 1,
       duration: 220,
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== "web",
     }).start();
 
     if (autoDismissMs > 0) {
@@ -59,7 +59,7 @@ const InfoBanner = ({ type, message, onHide, autoDismissMs = 3000 }) => {
         Animated.timing(opacity, {
           toValue: 0,
           duration: 180,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== "web",
         }).start(() => onHideRef.current?.());
       }, autoDismissMs);
     }

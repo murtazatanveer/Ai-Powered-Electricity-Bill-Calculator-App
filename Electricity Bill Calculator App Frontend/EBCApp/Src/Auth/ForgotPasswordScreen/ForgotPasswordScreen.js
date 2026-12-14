@@ -5,10 +5,11 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  Animated,
   StatusBar,
   useWindowDimensions,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTheme, useThemedStyles } from "../../Theme";
 import FormInput from "../Components/FormInput";
@@ -35,7 +36,6 @@ const createStyles = (theme) => {
     },
     scrollContent: {
       flexGrow: 1,
-      justifyContent: "space-between",
     },
     headerWrap: {
       paddingHorizontal: spacing.lg,
@@ -44,8 +44,6 @@ const createStyles = (theme) => {
       paddingHorizontal: spacing.lg,
     },
     bodyWrap: {
-      flex: 1,
-      justifyContent: "center",
       paddingVertical: spacing.md,
     },
     topHeroWrap: {
@@ -69,7 +67,7 @@ const createStyles = (theme) => {
       textAlign: "center",
       maxWidth: 310,
       alignSelf: "center",
-      marginBottom: spacing.xl,
+      marginBottom: spacing.xxl + spacing.md,
     },
     emailLabel: {
       fontFamily: fonts.bold,
@@ -83,7 +81,8 @@ const createStyles = (theme) => {
       width: "100%",
       maxWidth: 440,
       alignSelf: "center",
-      paddingTop: spacing.lg,
+      paddingTop: spacing.xl,
+      paddingBottom: spacing.xl,
     },
     sendButton: {
       borderRadius: 16,
@@ -123,7 +122,7 @@ const ForgotPasswordScreen = ({ navigation }) => {
 
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
         <ScrollView
           contentContainerStyle={[
@@ -186,7 +185,6 @@ const ForgotPasswordScreen = ({ navigation }) => {
                       value={email}
                       onChangeText={handleEmailChange}
                       placeholder="you@example.com"
-                      error={emailError}
                       keyboardType="email-address"
                       textContentType="emailAddress"
                       autoComplete="email"

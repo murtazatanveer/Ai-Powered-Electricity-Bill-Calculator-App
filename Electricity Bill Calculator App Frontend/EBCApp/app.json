@@ -1,8 +1,11 @@
 {
   "expo": {
-    "name": "EBCApp",
+    "name": "Electricity Bill Calculator",
     "slug": "EBCApp",
-    "scheme": "ebcapp",
+    "scheme": [
+      "ebcapp",
+      "com.googleusercontent.apps.662902226756-k7ledm1dug1rgcfuuav8ipod1hoaprob"
+    ],
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/splash-icon.png",
@@ -13,6 +16,7 @@
     },
     "android": {
       "package": "com.ebcapp.app",
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#000000",
         "foregroundImage": "./assets/splash-icon.png",

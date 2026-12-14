@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { View, Text, Animated, Easing, StyleSheet } from "react-native";
+import { View, Text, Animated, Easing, StyleSheet, Platform } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { useThemedStyles } from "../../Theme";
 
@@ -99,7 +99,7 @@ const UnitsLiquidCard = ({
       toValue: 0,
       duration: 3400,
       easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== "web",
     }).start();
 
     const waveLoop = Animated.loop(
@@ -108,13 +108,13 @@ const UnitsLiquidCard = ({
           toValue: -60,
           duration: 3600,
           easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== "web",
         }),
         Animated.timing(waveShift, {
           toValue: 0,
           duration: 3600,
           easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== "web",
         }),
       ]),
     );

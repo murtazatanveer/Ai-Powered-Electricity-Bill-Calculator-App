@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated } from "react-native";
+import { Animated, Platform } from "react-native";
 
 import { sendResetEmail } from "../../../Config/authService";
 import { getFriendlyFirebaseError } from "../../../Config/firebaseErrors";
@@ -27,7 +27,7 @@ const useForgotPasswordScreen = ({ navigation } = {}) => {
     Animated.timing(headerOpacity, {
       toValue: 1,
       duration: 280,
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== "web",
     }).start();
   }, [headerOpacity]);
 

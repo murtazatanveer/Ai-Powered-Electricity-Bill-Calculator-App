@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { Platform } from "react-native";
 import * as WebBrowser from "expo-web-browser";
+import * as AuthSession from "expo-auth-session";
 import * as Google from "expo-auth-session/providers/google";
 import { signInWithGoogleIdToken } from "./authService";
 
@@ -23,10 +24,19 @@ export const useGoogleAuth = () => {
       ? Boolean(ANDROID_CLIENT_ID || WEB_CLIENT_ID)
       : Boolean(IOS_CLIENT_ID || WEB_CLIENT_ID);
 
-  const [request, , promptAsync] = Google.useIdTokenAuthRequest({
-    clientId: WEB_CLIENT_ID,
-    androidClientId: ANDROID_CLIENT_ID,
-    iosClientId: IOS_CLIENT_ID,
+  const androidRedirectUri =
+    Platform.OS === "android" && ANDROID_CLIENT_ID
+      ? `com.googleusercontent.apps.${ANDROID_CLIENT_ID.replace(/\.apps\.googleusercontent\.com$/i, "")}:/oauth2redirect/google`
+      : undefined;
+
+  const [request, , promptAsync] = Google.useAuthRequest({
+    clientId: WEB_CLIENT_ID || "unconfigured-web-client-id",
+    androidClientId:
+      ANDROID_CLIENT_ID || WEB_CLIENT_ID || "unconfigured-android-client-id",
+    iosClientId:
+      IOS_CLIENT_ID || WEB_CLIENT_ID || "unconfigured-ios-client-id",
+    ...(androidRedirectUri ? { redirectUri: androidRedirectUri } : {}),
+    scopes: ["openid", "profile", "email"],
     selectAccount: true,
   });
 
@@ -66,10 +76,45 @@ export const useGoogleAuth = () => {
       };
     }
 
-    const idToken =
-      authResult.params?.id_token || authResult.authentication?.idToken;
+    let idToken =
+      authResult.authentication?.idToken || authResult.params?.id_token || null;
+    let accessToken =
+      authResult.authentication?.accessToken ||
+      authResult.params?.access_token ||
+      null;
 
-    if (!idToken) {
+    // On Android (Authorization Code + PKCE), exchange `code` for tokens if
+    // expo-auth-session did not auto-exchange it yet.
+    if (!idToken && !accessToken && authResult.params?.code) {
+      const activeClientId =
+        Platform.OS === "android"
+          ? ANDROID_CLIENT_ID || WEB_CLIENT_ID
+          : IOS_CLIENT_ID || WEB_CLIENT_ID;
+      try {
+        const tokenResponse = await AuthSession.exchangeCodeAsync(
+          {
+            clientId: activeClientId,
+            code: authResult.params.code,
+            redirectUri: request.redirectUri,
+            extraParams: request.codeVerifier
+              ? { code_verifier: request.codeVerifier }
+              : undefined,
+          },
+          Google.discovery,
+        );
+        idToken = tokenResponse?.idToken || null;
+        accessToken = tokenResponse?.accessToken || null;
+      } catch (exchangeErr) {
+        return {
+          success: false,
+          cancelled: false,
+          user: null,
+          error: exchangeErr,
+        };
+      }
+    }
+
+    if (!idToken && !accessToken) {
       return {
         success: false,
         cancelled: false,
@@ -80,7 +125,7 @@ export const useGoogleAuth = () => {
       };
     }
 
-    const firebaseResult = await signInWithGoogleIdToken(idToken);
+    const firebaseResult = await signInWithGoogleIdToken(idToken, accessToken);
     if (!firebaseResult.success) {
       return {
         success: false,

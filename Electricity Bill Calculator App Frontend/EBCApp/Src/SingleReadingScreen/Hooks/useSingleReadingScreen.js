@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Animated } from "react-native";
+import { Animated, Platform } from "react-native";
 
 import apiClient, { getDisplayMessage } from "../../Config/apiClient";
 import { API_ENDPOINTS } from "../../Config/ApiEndpoint";
@@ -75,12 +75,12 @@ const useSingleReadingScreen = ({ navigation, route } = {}) => {
       Animated.timing(headerOpacity, {
         toValue: 1,
         duration: 240,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== "web",
       }),
       Animated.timing(sectionsOpacity, {
         toValue: 1,
         duration: 280,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== "web",
       }),
     ]).start();
   }, [reading, headerOpacity, sectionsOpacity]);

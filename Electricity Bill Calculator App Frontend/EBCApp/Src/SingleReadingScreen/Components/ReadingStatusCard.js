@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { View, Text, Animated, Easing, StyleSheet } from "react-native";
+import { View, Text, Animated, Easing, StyleSheet, Platform } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { useTheme, useThemedStyles } from "../../Theme";
 import {
@@ -130,7 +130,7 @@ const ReadingStatusCard = ({ reading, animationKey = 0 }) => {
       toValue: 0,
       duration: 3400,
       easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
+      useNativeDriver: Platform.OS !== "web",
     }).start();
 
     const waveLoop = Animated.loop(
@@ -139,13 +139,13 @@ const ReadingStatusCard = ({ reading, animationKey = 0 }) => {
           toValue: -60,
           duration: 3600,
           easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== "web",
         }),
         Animated.timing(waveShift, {
           toValue: 0,
           duration: 3600,
           easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== "web",
         }),
       ]),
     );

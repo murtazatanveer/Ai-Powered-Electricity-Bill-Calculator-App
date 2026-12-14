@@ -160,6 +160,8 @@ const ModelInputsScreen = ({ navigation, route }) => {
     isLoading,
     errorPopup,
     closeErrorPopup,
+    completedCount,
+    totalFields,
     allCompleted,
     submitLabel,
     handleSelect,
@@ -168,7 +170,7 @@ const ModelInputsScreen = ({ navigation, route }) => {
   } = useModelInputsScreen({ navigation, route });
 
   return (
-    <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+    <SafeAreaView style={styles.safe} edges={["top", "bottom", "left", "right"]}>
       <StatusBar
         barStyle={theme.bodyStatusBarStyle}
         backgroundColor={colors.canvas}

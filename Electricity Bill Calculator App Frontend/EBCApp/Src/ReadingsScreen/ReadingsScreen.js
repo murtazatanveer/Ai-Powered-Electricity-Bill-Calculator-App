@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import {
   View,
   Text,
@@ -29,6 +30,9 @@ const createStyles = (theme) => {
     safe: {
       flex: 1,
       backgroundColor: colors.canvas,
+    },
+    list: {
+      flex: 1,
     },
     listContent: {
       flexGrow: 1,
@@ -141,6 +145,7 @@ const ReadingsScreen = ({ navigation }) => {
     latestReadingDocId,
     thisMonthUnits,
     latestMonthLabel,
+    fetchNextPage,
     handleScroll,
     handleReadingPress,
     handleAddReading,
@@ -148,6 +153,37 @@ const ReadingsScreen = ({ navigation }) => {
     handleCancelDelete,
     handleConfirmDelete,
   } = useReadingsScreen({ navigation });
+
+  const keyExtractor = useCallback(
+    (item, index) => item.docId || `${item.createdAt}-${index}`,
+    [],
+  );
+
+  const renderItem = useCallback(
+    ({ item, index }) => {
+      const isLast = index === readings.length - 1;
+      const isLatestReading =
+        Boolean(latestReadingDocId) && item.docId === latestReadingDocId;
+      return (
+        <View style={styles.listItemWrap}>
+          <ReadingCard
+            reading={item}
+            onPress={handleReadingPress}
+            onDelete={handleDeletePress}
+            isLast={isLast}
+            canDelete={isLatestReading}
+          />
+        </View>
+      );
+    },
+    [
+      readings.length,
+      latestReadingDocId,
+      styles.listItemWrap,
+      handleReadingPress,
+      handleDeletePress,
+    ],
+  );
 
   if (isLoadingReadings) {
     return (
@@ -162,7 +198,7 @@ const ReadingsScreen = ({ navigation }) => {
     );
   }
 
-  const renderListHeader = () => (
+  const listHeader = (
     <View>
       <AppTopBar />
       <View style={styles.headerInner}>
@@ -201,10 +237,11 @@ const ReadingsScreen = ({ navigation }) => {
 
       {readings.length === 0 ? (
         <ScrollView
+          style={styles.list}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
         >
-          {renderListHeader()}
+          {listHeader}
           <View style={styles.emptyWrap}>
             <Image
               source={isDark ? NOT_FOUND_DARK : NOT_FOUND_LIGHT}
@@ -222,11 +259,10 @@ const ReadingsScreen = ({ navigation }) => {
         </ScrollView>
       ) : (
         <FlatList
+          style={styles.list}
           data={readings}
-          keyExtractor={(item, index) =>
-            item.docId || `${item.createdAt}-${index}`
-          }
-          ListHeaderComponent={renderListHeader}
+          keyExtractor={keyExtractor}
+          ListHeaderComponent={listHeader}
           ListFooterComponent={
             isLoadingMore ? (
               <View style={styles.footerLoader}>
@@ -234,27 +270,15 @@ const ReadingsScreen = ({ navigation }) => {
               </View>
             ) : null
           }
+          onEndReached={fetchNextPage}
+          onEndReachedThreshold={0.4}
           onScroll={handleScroll}
           scrollEventThrottle={100}
           onScrollEndDrag={handleScroll}
+          onMomentumScrollEnd={handleScroll}
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.listContent}
-          renderItem={({ item, index }) => {
-            const isLast = index === readings.length - 1;
-            const isLatestReading =
-              Boolean(latestReadingDocId) && item.docId === latestReadingDocId;
-            return (
-              <View style={styles.listItemWrap}>
-                <ReadingCard
-                  reading={item}
-                  onPress={handleReadingPress}
-                  onDelete={handleDeletePress}
-                  isLast={isLast}
-                  canDelete={isLatestReading}
-                />
-              </View>
-            );
-          }}
+          renderItem={renderItem}
         />
       )}
 

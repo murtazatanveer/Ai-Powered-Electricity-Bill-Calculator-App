@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { apiEndPoint } from "./ApiEndpoint";
 import { auth } from "./FirebaseConfig";
 
@@ -225,8 +226,61 @@ const getFreshToken = async (forceRefresh = false) => {
   }
 };
 
+// ---------- Native FormData upload via XMLHttpRequest ----------
+// React Native Android's fetch + AbortController + FormData can fail with
+// `TypeError: Network request failed` in OkHttp. XMLHttpRequest sends
+// multipart `{ uri, name, type }` parts natively and returns a Response-like
+// object so the rest of `executeRequest` works identically across platforms.
+const sendFormWithXHR = (url, { method, headers, body, timeoutMs }) =>
+  new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, url);
+    xhr.timeout = timeoutMs;
+    xhr.setRequestHeader("Accept", "application/json");
+
+    if (headers && typeof headers === "object") {
+      Object.entries(headers).forEach(([key, value]) => {
+        if (
+          value != null &&
+          key.toLowerCase() !== "content-type"
+        ) {
+          xhr.setRequestHeader(key, String(value));
+        }
+      });
+    }
+
+    xhr.onload = () => {
+      const responseText = typeof xhr.responseText === "string" ? xhr.responseText : "";
+      const status = xhr.status;
+      resolve({
+        ok: status >= 200 && status < 300,
+        status,
+        headers: {
+          get: (name) => xhr.getResponseHeader(name),
+        },
+        text: async () => responseText,
+        json: async () => JSON.parse(responseText),
+      });
+    };
+
+    xhr.onerror = () => reject(new Error("XHR network error"));
+    xhr.ontimeout = () => reject(new Error("XHR request timed out"));
+    xhr.onabort = () => reject(new Error("XHR request aborted"));
+
+    xhr.send(body);
+  });
+
 // ---------- Fetch with AbortController timeout ----------
-const fetchWithTimeout = async (url, options, timeoutMs) => {
+const fetchWithTimeout = async (url, options, timeoutMs, isForm = false) => {
+  if (isForm && Platform.OS !== "web") {
+    return sendFormWithXHR(url, {
+      method: options.method,
+      headers: options.headers,
+      body: options.body,
+      timeoutMs,
+    });
+  }
+
   if (typeof AbortController === "undefined") {
     return fetch(url, options);
   }
@@ -275,6 +329,7 @@ const executeRequest = async ({
       url,
       { method, headers: buildHeaders(token), body: requestBody },
       timeoutMs,
+      isForm,
     );
 
     // If an authenticated request got 401, retry once with a force-refreshed token
@@ -289,6 +344,7 @@ const executeRequest = async ({
             body: requestBody,
           },
           timeoutMs,
+          isForm,
         );
       }
 
@@ -305,7 +361,10 @@ const executeRequest = async ({
     }
 
     return normalized;
-  } catch {
+  } catch (err) {
+    if (typeof __DEV__ !== "undefined" && __DEV__) {
+      console.warn("[apiClient] request failed:", method, path, err?.message || err);
+    }
     return networkErrorResult();
   }
 };

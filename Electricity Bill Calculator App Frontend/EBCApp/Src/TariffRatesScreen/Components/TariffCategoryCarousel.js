@@ -129,7 +129,6 @@ const CarouselTariffItem = ({
             <BlurView
               intensity={isDark ? 80 : 90}
               tint={isDark ? "dark" : "light"}
-              experimentalBlurMethod="dimezisBlurView"
               style={StyleSheet.absoluteFillObject}
             />
           </Animated.View>
@@ -155,7 +154,7 @@ const TariffCategoryCarousel = ({ categories = [] }) => {
     () =>
       Animated.event(
         [{ nativeEvent: { contentOffset: { x: scrollX } } }],
-        { useNativeDriver: true },
+        { useNativeDriver: Platform.OS !== "web" },
       ),
     [scrollX],
   );
