@@ -110,9 +110,9 @@ async def handleBillData(
             return errorResponse(422, message, displayUi=True)
 
         # 6) Bill month validation
-        ok, err = validateBillMonth(billData)
-        if not ok:
-            return errorResponse(422, err,displayUi=True)
+        # ok, err = validateBillMonth(billData)
+        # if not ok:
+        #     return errorResponse(422, err,displayUi=True)
 
         # 6b) Consumer ID match check when replacing after 1+ year
         if oneYearPassed:
